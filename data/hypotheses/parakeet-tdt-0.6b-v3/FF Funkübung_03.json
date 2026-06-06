@@ -1,0 +1,87 @@
+{
+  "audio": "FF Funkübung_03.wav",
+  "audio_path": "/home/ralfh/ai/MKL_Sprechfunk/Audiolabeling_Tool/input/FF Funkübung_03.wav",
+  "duration": 31.831,
+  "language": "de",
+  "model": "nvidia/parakeet-tdt-0.6b-v3",
+  "text": "Feuerwehr Leiben von Feuerwehr Lehen. Ihre erste Aufgabe lautet. Fahren Sie zu den Koordinaten. Einundzwanzig Neun Einundvierzig Acht. Ich wiederhole. Zwo Eins Neun Vier Eins Acht. Und geben Sie dort neuen Standort bekannt. Kommen. Hier Feuerwehr Leiben, verstanden, kommen. Hier Feuerwehr Lehen Ende",
+  "segments": [
+    {
+      "start": 0.0,
+      "end": 2.19,
+      "text": "Feuerwehr Leiben von Feuerwehr Lehen."
+    },
+    {
+      "start": 2.6,
+      "end": 4.64,
+      "text": "Ihre erste Aufgabe lautet."
+    },
+    {
+      "start": 5.016,
+      "end": 7.025,
+      "text": "Fahren Sie zu den Koordinaten."
+    },
+    {
+      "start": 7.534,
+      "end": 8.825,
+      "text": "Einundzwanzig Neun"
+    },
+    {
+      "start": 9.012,
+      "end": 10.303,
+      "text": "Einundvierzig Acht."
+    },
+    {
+      "start": 11.165,
+      "end": 12.021,
+      "text": "Ich wiederhole."
+    },
+    {
+      "start": 12.356,
+      "end": 13.047,
+      "text": "Zwo"
+    },
+    {
+      "start": 13.216,
+      "end": 13.921,
+      "text": "Eins."
+    },
+    {
+      "start": 14.088,
+      "end": 14.721,
+      "text": "Neun."
+    },
+    {
+      "start": 15.129,
+      "end": 15.81,
+      "text": "Vier."
+    },
+    {
+      "start": 15.919,
+      "end": 16.472,
+      "text": "Eins"
+    },
+    {
+      "start": 16.634,
+      "end": 17.245,
+      "text": "Acht."
+    },
+    {
+      "start": 17.806,
+      "end": 20.885,
+      "text": "Und geben Sie dort neuen Standort bekannt. Kommen."
+    },
+    {
+      "start": 22.55,
+      "end": 25.729,
+      "text": "Hier Feuerwehr Leiben, verstanden, kommen."
+    },
+    {
+      "start": 29.456,
+      "end": 30.971,
+      "text": "Hier Feuerwehr Lehen Ende"
+    }
+  ],
+  "reviewed": false,
+  "_cost_usd": 0.000533
+}

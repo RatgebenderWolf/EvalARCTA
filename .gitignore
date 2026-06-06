@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# OS
+.DS_Store
+
+# Editoren
+.idea/
+.vscode/
+
+# Hinweis: results/ und data/ werden NICHT ignoriert, damit Läufe und
+# Beispieldaten nachvollziehbar im Repo dokumentiert sind. Bei großen
+# Audiodateien ggf. *.wav ausschließen:
+*.wav
