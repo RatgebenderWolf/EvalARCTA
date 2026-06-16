@@ -1,0 +1,14 @@
+{
+  "audio": "Ausrückemeldung.wav",
+  "text": "Florian Melk von Tank Leiben, kommen. Hier Florian Melk, kommen. Hier Tank Leiben, rücken mit neun Mann zum Einsatzort aus, kommen. Hier Florian Melk, verstanden, Ende.",
+  "text_raw": "Fluorenmilk von Tankleiben kommen. hierfür ein Milch kommen, Hier Tankleiben, Rücken mit neun Mann zum Einsatzort auskommen. Hier Florian Melk, verstanden, Ende.",
+  "user_context": "",
+  "date": "2026-06-14",
+  "created_at": "2026-06-14T20:52:57",
+  "stt_model": "mistralai/voxtral-mini-transcribe",
+  "llm_model": "deepseek/deepseek-v4-flash",
+  "stt_runtime_seconds": 3.16,
+  "llm_runtime_seconds": 155.3,
+  "stt_cost_usd": 0.00045,
+  "llm_cost_usd": 0.003508
+}

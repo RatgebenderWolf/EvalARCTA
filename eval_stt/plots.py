@@ -86,6 +86,57 @@ def plot_metrics_overview(aggregates: list[AggregateMetrics], out_path: Path,
     plt.close(fig)
 
 
+def plot_efficiency(aggregates: list[AggregateMetrics], out_path: Path,
+                    mode: str) -> None:
+    """Effizienz je Modell: WER vs. Kosten bzw. Real-Time-Factor.
+
+    Wird nur erzeugt, wenn mindestens ein Modell Kosten- oder Laufzeitdaten
+    besitzt; sonst passiert nichts (keine leere Grafik).
+    """
+    aggs = [a for a in aggregates if a.mode == mode]
+    if not aggs:
+        return
+    has_cost = any(a.total_cost_usd == a.total_cost_usd for a in aggs)
+    has_rtf = any(a.rtf == a.rtf for a in aggs)
+    if not (has_cost or has_rtf):
+        return
+
+    aggs = sorted(aggs, key=lambda a: a.wer)
+    labels = [_short(a.model, 18) for a in aggs]
+    wers = [a.wer * 100 for a in aggs]
+    x = range(len(aggs))
+
+    fig, ax1 = plt.subplots(figsize=(max(7, len(aggs) * 1.8), 5))
+    # WER als Balken (linke Achse)
+    bars = ax1.bar(list(x), wers, width=0.5,
+                   color=[_COLORS(i % 10) for i in range(len(aggs))], alpha=0.85)
+    ax1.set_ylabel("WER [%]  (niedriger = besser)")
+    ax1.set_xticks(list(x))
+    ax1.set_xticklabels(labels, rotation=20, ha="right")
+    ax1.bar_label(bars, fmt="%.1f", padding=3)
+    ax1.grid(axis="y", alpha=0.3)
+
+    # Kosten oder RTF als Linie (rechte Achse)
+    ax2 = ax1.twinx()
+    if has_cost:
+        yvals = [a.total_cost_usd if a.total_cost_usd == a.total_cost_usd else float("nan")
+                 for a in aggs]
+        ax2.set_ylabel("Kosten gesamt [$]")
+        series_label = "Kosten $"
+    else:
+        yvals = [a.rtf if a.rtf == a.rtf else float("nan") for a in aggs]
+        ax2.set_ylabel("Real-Time-Factor (Laufzeit/Audio)")
+        series_label = "RTF"
+    ax2.plot(list(x), yvals, color="black", marker="o", linewidth=1.5,
+             label=series_label)
+    ax2.legend(loc="upper right")
+
+    ax1.set_title(f"Genauigkeit vs. Effizienz je Modell – Modus: {mode}")
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
 def plot_history(history_rows: list[dict], out_path: Path, mode: str) -> None:
     """WER je Modell über alle bisherigen Läufe (gruppiert nach Lauf)."""
     rows = [r for r in history_rows if r.get("mode") == mode]

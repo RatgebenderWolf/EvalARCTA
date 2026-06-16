@@ -1,8 +1,0 @@
-{
-  "audio": "FF Funkübung_03.wav",
-  "duration": 31.831,
-  "language": "de",
-  "model": "openai/whisper-large-v3",
-  "text": "Feuerwehr Leuben von Feuerwehr Lehen. Ihre erste Aufgabe lautet. Fahren Sie zu den Koordinaten zwo eins neun vier eins acht. Ich wiederhole zwo eins neun vier eins ach. Und geben Sie dort ihren neuen Standort bekannt. Kommen. Hier Feuerwehr Leuben verstanden kommen. Hier Feuerwehr Lehen Ende",
-  "reviewed": false
-}

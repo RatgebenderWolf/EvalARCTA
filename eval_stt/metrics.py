@@ -146,6 +146,10 @@ class AggregateMetrics:
     deletions: int
     insertions: int
     hits: int
+    # Effizienz (NaN = keine Daten vorhanden)
+    total_cost_usd: float = float("nan")
+    total_runtime_seconds: float = float("nan")
+    rtf: float = float("nan")  # Real-Time-Factor = Laufzeit / Audiodauer
 
     def as_row(self) -> dict:
         return asdict(self)
@@ -175,8 +179,15 @@ def _bootstrap_wer_ci(
 
 
 def aggregate(model: str, mode: str, pair_metrics: list[PairMetrics],
-              total_duration: float) -> AggregateMetrics:
-    """Aggregiert Datei-Kennzahlen korrekt gewichtet zu Korpus-Kennzahlen."""
+              total_duration: float,
+              total_cost: float | None = None,
+              total_runtime: float | None = None) -> AggregateMetrics:
+    """Aggregiert Datei-Kennzahlen korrekt gewichtet zu Korpus-Kennzahlen.
+
+    ``total_cost`` / ``total_runtime`` sind optionale Effizienz-Summen über die
+    gepaarten Dateien (None, wenn nicht in den Daten vorhanden). Daraus wird der
+    Real-Time-Factor (Laufzeit / Audiodauer) berechnet.
+    """
     n_files = len(pair_metrics)
     S = sum(m.substitutions for m in pair_metrics)
     D = sum(m.deletions for m in pair_metrics)
@@ -211,6 +222,10 @@ def aggregate(model: str, mode: str, pair_metrics: list[PairMetrics],
         [(m.substitutions + m.deletions + m.insertions, m.n_ref) for m in pair_metrics]
     )
 
+    cost = total_cost if total_cost is not None else float("nan")
+    runtime = total_runtime if total_runtime is not None else float("nan")
+    rtf = (runtime / total_duration) if (runtime == runtime and total_duration) else float("nan")
+
     return AggregateMetrics(
         model=model, mode=mode, n_files=n_files, n_ref_words=N,
         total_duration=total_duration, wer=wer, cer=cer, mer=mer, wil=wil,
@@ -218,4 +233,5 @@ def aggregate(model: str, mode: str, pair_metrics: list[PairMetrics],
         num_accuracy=num_accuracy, wer_mean=wer_mean, wer_std=wer_std,
         wer_ci_low=ci_low, wer_ci_high=ci_high,
         substitutions=S, deletions=D, insertions=I, hits=C,
+        total_cost_usd=cost, total_runtime_seconds=runtime, rtf=rtf,
     )

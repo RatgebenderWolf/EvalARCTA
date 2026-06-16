@@ -39,9 +39,15 @@ vor. EvalARCTA:
 1. lädt beide als JSON, paart sie über den Audio-Dateinamen,
 2. **normalisiert** den Text (Kleinschreibung, Satzzeichen weg, Zahlbehandlung),
 3. berechnet pro Datei und aggregiert pro Modell die **Fehler-Kennzahlen** (WER, CER, …),
-4. schreibt **CSV-Tabellen**, einen **Markdown-Report** und **PNG-Balkendiagramme**,
+4. schreibt als **Hauptergebnis eine flache Master-CSV** (`results/exports/<datum_zeit>_auswertung.csv`)
+   mit getrennten Spalten für `stt_model`/`llm_model`, alle Kennzahlen, Kosten und
+   Laufzeit – fertig für Pivot-Auswertungen in **Excel**; daneben Detail-CSVs und
+   einen **Markdown-Report** (Diagramme optional mit `--plots`),
 5. führt einen **Verlauf** (`history.csv`) fort, sodass neue Läufe gegen frühere
    Projektstände verglichen werden können.
+
+> 📊 Die Spalten der Master-CSV sind in **[`docs/csv-spalten.md`](docs/csv-spalten.md)**
+> ausführlich beschrieben (inkl. Formeln).
 
 > **Wichtig:** Es zählt ausschließlich der **Wortinhalt**. Groß-/Kleinschreibung,
 > Satzzeichen und Zeitstempel haben **keinen** Einfluss auf das Ergebnis. Beispiel:
@@ -53,18 +59,35 @@ vor. EvalARCTA:
 
 ```bash
 # 1) In den Projektordner wechseln
-cd Evaluierungs_Tool
+cd EvalARCTA
 
-# 2) Virtuelle Umgebung anlegen und Abhängigkeiten installieren
+# 2) Virtuelle Umgebung anlegen und Abhängigkeiten installieren (Python >= 3.10)
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# 3) Auswertung über alle Modellordner starten
+# 3) Auswertung über alle Hypothesen starten
+#    (flache Pipeline-Dateien ODER ein Ordner je Modell – beides geht)
 python evaluate.py --truth data/truth --hyp data/hypotheses/*
 
-# Ergebnisse liegen anschließend unter results/<zeitstempel>/
+# Hauptergebnis: results/exports/<datum_zeit>_auswertung.csv  (eine CSV für Excel)
+# Detail/Audit je Lauf:  results/<run-id>/
 ```
+
+**Noch einfacher – mit `run.sh`:** Das Skript legt automatisch die virtuelle
+Umgebung an, installiert die Abhängigkeiten und startet die Auswertung. Zusätzliche
+Argumente werden an `evaluate.py` durchgereicht.
+
+```bash
+./run.sh                                # Standardlauf (beide Modi, alle Hypothesen)
+./run.sh --run-id "2026-06-14_test"     # eigene Lauf-ID
+./run.sh --modes radio                  # nur Funk-Modus
+./run.sh --plots                        # zusätzlich PNG-Diagramme erzeugen
+```
+
+**Funktionstest:** `python tests/test_functions.py` prüft alle Module
+(Normalisierung, Zahlwörter, Loader, Metriken, Alignment, Report, History, Plots,
+**Master-Export** und einen End-to-End-CLI-Lauf) ohne externes Test-Framework.
 
 Es werden **keine GPU und keine Internetverbindung** zur Auswertung benötigt – die
 Metrik-Berechnung ist leichtgewichtig und läuft auf der CPU. (Die GPU bleibt für die
@@ -74,10 +97,11 @@ vorgelagerten STT-Läufe frei.)
 
 ## Datenformat & Ordnerstruktur
 
-Sowohl Truth- als auch Hypothese-Dateien sind **JSON im selben Format** (so wie es
-das Audiolabeling-/STT-Tool ausgibt). Ausgewertet wird nur das Feld **`text`**;
-fehlt es, werden die `segments[].text` zusammengefügt. Alles andere (Zeitstempel,
-Kosten …) wird ignoriert.
+Truth- und Hypothese-Dateien sind **JSON**. Ausgewertet wird das Feld **`text`**;
+fehlt es, werden die `segments[].text` zusammengefügt. Es werden **zwei Formate**
+unterstützt:
+
+**a) Klassisch** (ein Modell je Unterordner):
 
 ```json
 {
@@ -90,33 +114,62 @@ Kosten …) wird ignoriert.
 }
 ```
 
+**b) Pipeline-Format** (rohes STT **und** optionale LLM-Korrektur in *einer*
+Datei, flach in `data/hypotheses/` abgelegt):
+
+```json
+{
+  "audio": "Ausrückemeldung.wav",
+  "text": "... (LLM-korrigierte Ausgabe) ...",
+  "text_raw": "... (rohe STT-Ausgabe) ...",
+  "stt_model": "nvidia/parakeet-tdt-0.6b-v3",
+  "llm_model": "deepseek/deepseek-v4-flash",
+  "stt_runtime_seconds": 1.5, "llm_runtime_seconds": 0.9,
+  "stt_cost_usd": 0.0001,     "llm_cost_usd": 0.0003
+}
+```
+
+Aus einer Pipeline-Datei werden **automatisch bis zu zwei Auswertungs-Serien**
+abgeleitet: die rohe STT-Ausgabe (`… (STT roh)`, aus `text_raw`) und die
+korrigierte Ausgabe (`… + <llm_model>`, aus `text`). So ist direkt ablesbar, wie
+viel die LLM-Nachbearbeitung verbessert. Sind `*_runtime_seconds`/`*_cost_usd`
+befüllt, fließen sie als **Laufzeit, Kosten und Real-Time-Factor** in Report und
+`summary.csv` ein (roh = nur STT-Anteil, korrigiert = STT + LLM).
+
 Die **Zuordnung Truth ↔ Hypothese** erfolgt über das Feld `audio` (bzw. den
-Dateinamen ohne Endung, case-insensitive). Der **Modellname** in den Reports wird
-aus dem Feld `model` übernommen (falls in allen Dateien eines Ordners gleich),
-sonst aus dem Ordnernamen.
+Dateinamen ohne Endung, case-insensitive) – der Hypothese-Dateiname selbst (z. B.
+mit Zeitstempel) ist egal. Der **Modellname** wird aus `stt_model`/`llm_model`
+gebildet, sonst aus `model`, sonst aus dem Ordnernamen.
 
-Empfohlene Struktur (ein Unterordner je Modell/Projektstand):
+Mögliche Strukturen (beide funktionieren, auch gemischt):
 
 ```
-Evaluierungs_Tool/
+EvalARCTA/
 ├── data/
-│   ├── truth/                          # gelabelte Wahrheitsdaten (*.json)
-│   │   └── FF Funkübung_03.json
+│   ├── truth/                              # gelabelte Wahrheitsdaten (*.json)
+│   │   ├── Ausrückemeldung_gelabelt.json
+│   │   └── Brandeinsatz_gelabelt.json
 │   └── hypotheses/
-│       ├── parakeet-tdt-0.6b-v3/       # STT-Modell A
-│       │   └── FF Funkübung_03.json
-│       ├── whisper-large-v3/           # STT-Modell B
-│       │   └── FF Funkübung_03.json
-│       └── llm-korrektur-gpt4o/        # LLM-Nachbearbeitung
-│           └── FF Funkübung_03.json
-├── results/                            # erzeugte Outputs je Lauf + history.csv
-├── eval_stt/                           # Python-Paket (Logik)
-└── evaluate.py                         # CLI-Einstiegspunkt
+│       ├── parakeet und deepseek v4/       # ein Ordner je Modell(-Pipeline) …
+│       │   ├── Ausrückemeldung_….json      #   … mit je einer Pipeline-Datei pro Audio
+│       │   └── Brandeinsatz_….json
+│       ├── whisper-large-v3 und deepseek v4/
+│       │   └── …
+│       └── Ausrückemeldung_….json          # ODER flache Pipeline-Dateien direkt hier
+├── results/
+│   ├── exports/                            # ← Master-CSVs (eine je Lauf, nach Datum/Zeit)
+│   ├── <run-id>/                           # Detail/Audit je Lauf (report.md, summary.csv …)
+│   └── history.csv                         # Verlauf über alle Läufe
+├── docs/                                   # architecture.md, csv-spalten.md
+├── eval_stt/                               # Python-Paket (Logik)
+├── evaluate.py                             # CLI-Einstiegspunkt
+└── run.sh                                  # Komfort-Starter
 ```
 
-> Eine **LLM-Nachbearbeitung** (das LLM korrigiert den STT-Text) wird einfach als
-> weiterer Hypothese-Ordner behandelt. So lassen sich STT-Modelle **und** LLMs in
-> derselben Tabelle vergleichen.
+> **STT vs. STT+LLM:** Liegen in einer Datei sowohl `text_raw` (rohes STT) als auch
+> `text` (LLM-korrigiert), erzeugt das Tool daraus **zwei Serien** (`… (STT roh)` und
+> `… + <llm_model>`). So stehen reine STT-Modelle **und** die LLM-Korrektur in
+> derselben Vergleichstabelle. Die Modell-Unterordner dürfen Leerzeichen enthalten.
 
 ---
 
@@ -166,6 +219,8 @@ N = Wörter in der Referenz (Truth):
 | **Recall** | C / N | Anteil der Referenzwörter, die getroffen wurden. |
 | **F1** | 2·P·R / (P+R) | Harmonisches Mittel aus Precision und Recall. |
 | **Zahlen-Accuracy** | korrekt erkannte Ziffern-Token / Ziffern-Token gesamt | **Missionskritisch:** misst speziell die Koordinaten-/Zahlentreue (nur im `radio`-Modus aussagekräftig). |
+| **RTF** (Real-Time-Factor) | Laufzeit / Audiodauer | **Geschwindigkeit:** < 1 = schneller als Echtzeit. Nur, wenn `*_runtime_seconds` in den Daten stehen. |
+| **Kosten / Laufzeit** | Summe `*_cost_usd` bzw. `*_runtime_seconds` je Modell | Erlaubt die Abwägung **Genauigkeit vs. Kosten vs. Tempo**. Nur bei vorhandenen Daten ausgewiesen. |
 
 **Aggregation über den Korpus** ist statistisch sauber umgesetzt:
 
@@ -184,19 +239,34 @@ N = Wörter in der Referenz (Truth):
 
 ## Ausgaben
 
-Jeder Lauf erzeugt einen Ordner `results/<run-id>/` mit:
+**Hauptergebnis** ist eine einzige flache CSV pro Lauf – zentral in
+`results/exports/`, nach **Datum und Uhrzeit** benannt, damit die Exporte
+chronologisch sortieren:
+
+| Datei | Ort | Inhalt |
+|---|---|---|
+| `<JJJJ-MM-TT_HHMMSS>_auswertung.csv` | `results/exports/` | **Master-CSV** – eine Zeile je **Audio × Modell × Modus × Stufe**, mit getrennten Spalten `stt_model`/`llm_model`, allen Kennzahlen, **Kosten und Laufzeit**. UTF-8 mit BOM (Excel-Umlaute). Damit alle Excel-Pivot-Auswertungen ohne Tool-Anpassung. **Spalten + Formeln: [`docs/csv-spalten.md`](docs/csv-spalten.md).** |
+
+Daneben je Lauf ein Detail-/Audit-Satz in `results/<run-id>/`:
 
 | Datei | Inhalt |
 |---|---|
 | `report.md` | **Protokollfertiger** Markdown-Report: Korpus-Info, Vergleichstabellen (je Modus), Per-Datei-Tabellen, **Fehler-Alignment** (Diff) und ein **Methoden-Abschnitt** mit allen Definitionen. |
-| `summary.csv` | Eine Zeile je Modell × Modus mit allen aggregierten Kennzahlen + CI. **Master-Vergleichstabelle.** |
-| `per_file_metrics.csv` | Eine Zeile je Modell × Datei × Modus mit allen Rohzahlen (S/D/I/C/N …) für eigene Auswertungen/Plots. |
-| `wer_vergleich_<modus>.png` | Balkendiagramm: WER je Modell (mit 95-%-CI als Fehlerbalken). |
-| `kennzahlen_vergleich_<modus>.png` | Gruppiertes Balkendiagramm: WER / CER / Fehlerrate / Zahlen-Fehler je Modell. |
-| `verlauf_wer_<modus>.png` | WER je Modell **über alle bisherigen Läufe** (Verlauf). |
+| `summary.csv` | Eine Zeile je Modell × Modus mit allen aggregierten Kennzahlen + CI (gewichtetes Korpus-WER). |
+| `per_file_metrics.csv` | Eine Zeile je Modell × Datei × Modus mit allen Rohzahlen (S/D/I/C/N …). |
 | `run_config.json` | Reproduzierbarkeit: welche Modelle, Modi, Tool-Version, Zeitstempel. |
 
 Zusätzlich, eine Ebene höher: `results/history.csv` (siehe nächster Abschnitt).
+
+**Diagramme sind standardmäßig aus.** Mit `--plots` erzeugt der Lauf zusätzlich in
+`results/<run-id>/`:
+
+| Datei | Inhalt |
+|---|---|
+| `wer_vergleich_<modus>.png` | WER je Modell (mit 95-%-CI als Fehlerbalken). |
+| `kennzahlen_vergleich_<modus>.png` | WER / CER / Fehlerrate / Zahlen-Fehler je Modell. |
+| `verlauf_wer_<modus>.png` | WER je Modell **über alle bisherigen Läufe** (Verlauf). |
+| `effizienz_<modus>.png` | Genauigkeit (WER) **vs.** Kosten bzw. RTF je Modell (nur bei vorhandenen Effizienzdaten). |
 
 ### Fehler-Alignment (Diff)
 
@@ -240,8 +310,10 @@ python evaluate.py --truth TRUTH_DIR --hyp HYP_DIR [HYP_DIR ...] [Optionen]
   --out     PFAD        Basis-Ausgabeordner (Standard: results/)
   --modes   {strict,radio} [...]   Normalisierungsmodi (Standard: beide)
   --run-id  TEXT        Bezeichnung des Laufs (Standard: Zeitstempel)
-  --no-plots            Keine PNG-Diagramme erzeugen
+  --plots               Zusätzlich PNG-Diagramme erzeugen (Standard: aus)
 ```
+
+Die Master-CSV (`results/exports/<datum_zeit>_auswertung.csv`) wird immer erzeugt.
 
 **Beispiele:**
 
@@ -261,10 +333,12 @@ python evaluate.py --truth data/truth \
 
 1. **Methodik:** Den Abschnitt „Methoden" aus `report.md` (Definitionen von WER,
    CER, Normalisierung …) direkt übernehmen – er ist als Fließtext + Tabelle formuliert.
-2. **Ergebnis:** Die Vergleichstabelle aus `report.md` bzw. `summary.csv` einfügen.
+2. **Ergebnis:** Die Vergleichstabelle aus `report.md` bzw. `summary.csv` einfügen,
+   oder eigene Tabellen/Pivots aus der **Master-CSV** (`results/exports/…`) bauen.
    Modelle nach WER sortiert, mit 95-%-CI – das ist publikationstauglich.
-3. **Abbildungen:** `wer_vergleich_radio.png` und `kennzahlen_vergleich_radio.png`
-   als Abbildungen einbinden; `verlauf_wer_radio.png` für die Fortschrittsdokumentation.
+3. **Abbildungen:** Mit `--plots` erzeugen und z. B. `wer_vergleich_radio.png` und
+   `kennzahlen_vergleich_radio.png` einbinden; `verlauf_wer_radio.png` für die
+   Fortschrittsdokumentation. (Alternativ Diagramme direkt in Excel aus der Master-CSV.)
 4. **Fehleranalyse:** Das Alignment aus `report.md` zitieren, um typische Fehler
    (Rufnamen, Ziffern) qualitativ zu belegen.
 
@@ -280,18 +354,24 @@ python evaluate.py --truth data/truth \
 eval_stt/
 ├── numbers_de.py   Deutsche Zahlwörter <-> Ziffern (Funk-Normalisierung, "zwo"=2)
 ├── normalize.py    Textnormalisierung (strict + radio)
-├── loader.py       JSON laden, Truth/Hypothese über Audio-Namen paaren
-├── metrics.py      WER/CER/MER/WIL/P/R/F1/Zahlen-Acc + Aggregation + Bootstrap-CI
+├── loader.py       JSON laden; STT-roh/STT+LLM-Serien ableiten; über Audio paaren
+├── metrics.py      WER/CER/MER/WIL/P/R/F1/Zahlen-Acc + RTF/Kosten + Bootstrap-CI
 ├── alignment.py    Visuelles Fehler-Alignment (Diff) für den Report
-├── plots.py        Balkendiagramme (aktueller Lauf + Verlauf) als PNG
-├── history.py      Fortschreiben/Lesen von results/history.csv
+├── plots.py        Balkendiagramme: Lauf, Verlauf, Effizienz (opt-in via --plots)
+├── history.py      Fortschreiben/Lesen von results/history.csv (Schema-Migration)
+├── export.py       Flache Master-CSV (Excel) – stt/llm-Spalten, Kennzahlen, Kosten
 └── report.py       Erzeugt CSV + Markdown-Report
 evaluate.py         CLI-Einstiegspunkt, der alles zusammenführt
+run.sh              Komfort-Starter (venv + Abhängigkeiten + Lauf)
 ```
+
+> 📖 Eine ausführliche Beschreibung von Datenfluss, Modulen und Designentscheidungen
+> findet sich in **[`docs/architecture.md`](docs/architecture.md)**.
 
 **Abhängigkeiten:** [`jiwer`](https://github.com/jitsi/jiwer) (etablierter
 ASR-Metrik-Standard: WER/MER/WIL + Wort-Alignment) und
 [`matplotlib`](https://matplotlib.org/) (Diagramme). Beide rein lokal, CPU-only.
+Siehe `requirements.txt` (Python >= 3.10).
 
 ---
 
@@ -326,5 +406,12 @@ im Report als Hinweis gemeldet.
 Das passiert im `strict`-Modus (dort sind Zahlen Wörter, keine Ziffern-Token) oder
 wenn die Referenz keine Ziffern enthält.
 
-**Kann ich die Diagramme abschalten?**
-Ja, mit `--no-plots`. Die CSVs und der Markdown-Report werden trotzdem erzeugt.
+**Wo ist die eine CSV für Excel?**
+`results/exports/<datum_zeit>_auswertung.csv` – eine flache Tabelle mit allem
+(getrennte `stt_model`/`llm_model`, alle Kennzahlen, Kosten, Laufzeit). Die Spalten
+sind in [`docs/csv-spalten.md`](docs/csv-spalten.md) erklärt. Die Datei ist nach
+Datum/Uhrzeit benannt, sodass mehrere Läufe chronologisch sortieren.
+
+**Wie bekomme ich die Diagramme?**
+Diagramme sind standardmäßig **aus**. Mit `--plots` (bzw. `./run.sh --plots`) werden
+sie zusätzlich in `results/<run-id>/` erzeugt.

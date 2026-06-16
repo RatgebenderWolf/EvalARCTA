@@ -1,0 +1,14 @@
+{
+  "audio": "Koordinaten.wav",
+  "text": "Tank Leiben von Einsatzleitung Leiben, kommen. Hier Tank Leiben, kommen. Einsatzleitung Leiben an Tank Leiben. Fahren Sie zu den Koordinaten 48 13 25, 15 22 10. Ich wiederhole: 48 13 25, 15 22 10 und melden Sie sich, wenn Sie angekommen sind. Kommen. Hier Tank Leiben, verstanden, kommen. Hier Einsatzleitung Leiben, Ende.",
+  "text_raw": "Dank liehen von Enzelsleitung Leben kommen. Hier Tanklehren kommen. 4 Einsatzleitung Leiben. Fahren Sie zu den Koordinaten 48, 13, 25, 15, 22, 10. Ich wiederhole: 481325152 nochmals 210 und melden Sie sich, wenn Sie angekommen sind. Kommen. Hier dank Lehen verstanden kommen. Hier, Einsatzleitung, Leben, Ende.",
+  "user_context": "",
+  "date": "2026-06-14",
+  "created_at": "2026-06-14T20:27:28",
+  "stt_model": "microsoft/mai-transcribe-1.5",
+  "llm_model": "deepseek/deepseek-v4-flash",
+  "stt_runtime_seconds": 7.7,
+  "llm_runtime_seconds": 238.67,
+  "stt_cost_usd": 0.004,
+  "llm_cost_usd": 0.00681
+}

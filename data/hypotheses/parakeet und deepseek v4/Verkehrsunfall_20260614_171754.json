@@ -1,0 +1,14 @@
+{
+  "audio": "Verkehrsunfall.wav",
+  "text": "Hier Einsatzleitung Leiben, kommen. Hier Tank Leiben. Meldung. Verkehrsunfall auf B3. Eine Person eingeklemmt. Rettung bereits verständigt. Kommen. Hier Einsatzleitung Leiben, verstanden. Weitere Kräfte auf Anfahrt. Absicherung durchführen. Kommen. Hier Tank Lehen. Unfallstelle abgesichert. Beginne Rettung. Kommen. Hier Einsatzleitung Leiben, verstanden. Ende.",
+  "text_raw": "Here Einsatzleitung Leben kommen. Hier Tank liehen. Meldung. Verkehrsunfall auf B3. Eine Person eingeklemmt. Rettung bereits verständigt. Kommen. Hier Einzelseitung Läben verstanden. Weitere Kräfte auf Anfahrt. Absicherung durchführen. Kommen. Hier Tank Lehen, Unfallstelle abgesichert, Beginnen Rettung, kommen. Hier Einsatzleitung Läben verstanden Ende.",
+  "user_context": "",
+  "date": "2026-06-14",
+  "created_at": "2026-06-14T17:17:54",
+  "stt_model": "nvidia/parakeet-tdt-0.6b-v3",
+  "llm_model": "deepseek/deepseek-v4-flash",
+  "stt_runtime_seconds": 9.28,
+  "llm_runtime_seconds": 234.46,
+  "stt_cost_usd": 0.000702,
+  "llm_cost_usd": 0.004795
+}

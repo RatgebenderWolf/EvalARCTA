@@ -1,2 +1,10 @@
+# EvalARCTA – Laufzeitabhängigkeiten (rein lokal, CPU-only, kein GPU/Internet)
+#
+# Benötigt Python >= 3.10 (Code nutzt PEP-604-Typsyntax "X | None").
+# Getestet mit Python 3.12, jiwer 4.0, matplotlib 3.11.
+#
+# jiwer      – etablierter ASR-Metrik-Standard: WER/MER/WIL + Wort-Alignment
+# matplotlib – Balkendiagramme (PNG) für aktuellen Lauf, Verlauf und Effizienz
+
 jiwer>=3.0.0
 matplotlib>=3.7.0

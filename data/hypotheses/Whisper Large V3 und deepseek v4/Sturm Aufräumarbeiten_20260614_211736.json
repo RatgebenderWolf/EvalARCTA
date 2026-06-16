@@ -1,0 +1,14 @@
+{
+  "audio": "Sturm Aufräumarbeiten.wav",
+  "text": "Pumpe Persenbeug von Einsatzleitung Leiben, kommen. Hier Pumpe Persenbeug, kommen. Hier Einsatzleitung Leiben, Befehl. Baum über Straße entfernen und Verkehr umleiten. Kommen. Hier Pumpe Persenbeug. Verstanden. Beginnen mit den Aufräumarbeiten. Kommen. Hier Einsatzleitung Leiben, verstanden, Ende.",
+  "text_raw": "Pumpe Piersenburg von Einzelzeitung Leibn kommen. Hier pumpe Piersenburg kommen. Hier Einsatzleitung leiben, Befehl. Baum über Straße entfernen und Verkehr umleiten. Kommen. Hier Pumpe Piersenberg. Verstanden. Beginnen mit den Aufräumarbeiten. Kommen. Hier Einzelseitungen leben, verstanden, Ende.",
+  "user_context": "",
+  "date": "2026-06-14",
+  "created_at": "2026-06-14T21:17:36",
+  "stt_model": "openai/whisper-large-v3",
+  "llm_model": "deepseek/deepseek-v4-flash",
+  "stt_runtime_seconds": 8.44,
+  "llm_runtime_seconds": 127.16,
+  "stt_cost_usd": 0.000541,
+  "llm_cost_usd": 0.004561
+}

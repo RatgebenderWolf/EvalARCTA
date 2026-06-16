@@ -21,10 +21,12 @@ from pathlib import Path
 
 from eval_stt import __version__
 from eval_stt.alignment import alignment_markup
+from eval_stt.export import master_row, write_master_csv
 from eval_stt.history import append_history, read_history
-from eval_stt.loader import load_dir, model_name_for_dir, pair_samples
+from eval_stt.loader import load_dir, load_hyp_models, pair_samples, sum_optional
 from eval_stt.metrics import aggregate, compute_pair_metrics
 from eval_stt.plots import (
+    plot_efficiency,
     plot_history,
     plot_metrics_overview,
     plot_wer_comparison,
@@ -54,12 +56,20 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="Normalisierungsmodi (Standard: strict radio)")
     p.add_argument("--run-id", default=None,
                    help="Bezeichnung des Laufs (Standard: Zeitstempel)")
-    p.add_argument("--no-plots", action="store_true",
-                   help="Keine PNG-Diagramme erzeugen")
+    p.add_argument("--plots", action="store_true",
+                   help="Zusätzlich PNG-Diagramme erzeugen (standardmäßig aus; "
+                        "Hauptergebnis ist die Master-CSV in results/exports/)")
     return p.parse_args(argv)
 
 
-def expand_hyp_dirs(patterns: list[str]) -> list[Path]:
+def expand_hyp_sources(patterns: list[str]) -> list[Path]:
+    """Ermittelt Hypothese-Quellordner.
+
+    Akzeptiert sowohl Ordner (klassisch: ein Modell je Ordner) als auch
+    einzelne JSON-Dateien (flaches Pipeline-Format) – bei Dateien dient der
+    Elternordner als Quelle. So funktionieren `--hyp data/hypotheses` und
+    `--hyp data/hypotheses/*` gleichermaßen.
+    """
     dirs: list[Path] = []
     for pat in patterns:
         matched = [Path(p) for p in sorted(glob.glob(pat))]
@@ -68,6 +78,8 @@ def expand_hyp_dirs(patterns: list[str]) -> list[Path]:
         for m in matched:
             if m.is_dir():
                 dirs.append(m)
+            elif m.is_file() and m.suffix.lower() == ".json":
+                dirs.append(m.parent)
     # Duplikate entfernen, Reihenfolge erhalten
     seen = set()
     unique = []
@@ -80,8 +92,10 @@ def expand_hyp_dirs(patterns: list[str]) -> list[Path]:
 
 def main(argv=None) -> int:
     args = parse_args(argv)
-    timestamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    run_id = args.run_id or dt.datetime.now().strftime("%Y%m%d_%H%M%S")
+    now = dt.datetime.now()
+    timestamp = now.strftime("%Y-%m-%d %H:%M:%S")
+    file_stamp = now.strftime("%Y-%m-%d_%H%M%S")  # für chronologische Dateinamen
+    run_id = args.run_id or now.strftime("%Y%m%d_%H%M%S")
 
     if not args.truth.is_dir():
         print(f"[FEHLER] Truth-Ordner nicht gefunden: {args.truth}")
@@ -91,32 +105,43 @@ def main(argv=None) -> int:
         print(f"[FEHLER] Keine Truth-JSONs in {args.truth}")
         return 2
 
-    hyp_dirs = expand_hyp_dirs(args.hyp)
-    if not hyp_dirs:
-        print(f"[FEHLER] Keine Hypothese-Ordner gefunden für: {args.hyp}")
+    hyp_sources = expand_hyp_sources(args.hyp)
+    if not hyp_sources:
+        print(f"[FEHLER] Keine Hypothese-Ordner/-Dateien gefunden für: {args.hyp}")
+        return 2
+
+    # Modell-Serien aus allen Quellen sammeln (label -> {audio_key: Sample}).
+    # Eine Quelle kann mehrere Modelle liefern (z. B. STT roh + STT+LLM).
+    warnings: list[str] = []
+    model_series: dict[str, dict] = {}
+    for src in hyp_sources:
+        series = load_hyp_models(src)
+        if not series:
+            warnings.append(f"Ordner ohne JSONs übersprungen: {src}")
+            continue
+        for label, samples in series.items():
+            model_series.setdefault(label, {}).update(samples)
+
+    if not model_series:
+        print(f"[FEHLER] Keine Hypothese-Modelle gefunden für: {args.hyp}")
         return 2
 
     print(f"EvalARCTA v{__version__} – Lauf {run_id}")
     print(f"Truth: {args.truth}  ({len(truth)} Dateien)")
-    print(f"Modelle: {len(hyp_dirs)}  |  Modi: {', '.join(args.modes)}\n")
+    print(f"Modelle: {len(model_series)}  |  Modi: {', '.join(args.modes)}\n")
 
     all_per_file = []
     all_aggregates = []
+    master_rows = []  # flache Zeilen für die Excel-Master-CSV
     align_for_report = {}
-    warnings: list[str] = []
     total_duration = 0.0
     n_pairs_max = 0
     n_ref_words_strict = 0
 
-    for hdir in hyp_dirs:
-        hyp = load_dir(hdir)
-        if not hyp:
-            warnings.append(f"Ordner ohne JSONs übersprungen: {hdir}")
-            continue
-        model = model_name_for_dir(hdir, hyp)
+    for model, hyp in sorted(model_series.items()):
         pairs, only_t, only_h = pair_samples(truth, hyp)
         if not pairs:
-            warnings.append(f"Keine gemeinsamen Audios für Modell '{model}' ({hdir})")
+            warnings.append(f"Keine gemeinsamen Audios für Modell '{model}'")
             continue
         if only_t:
             warnings.append(
@@ -132,6 +157,8 @@ def main(argv=None) -> int:
         n_pairs_max = max(n_pairs_max, len(pairs))
         dur = sum(p.hyp.duration or p.truth.duration for p in pairs)
         total_duration = max(total_duration, dur)
+        total_cost = sum_optional([p.hyp.cost_usd for p in pairs])
+        total_runtime = sum_optional([p.hyp.runtime_seconds for p in pairs])
 
         print(f"• {model}: {len(pairs)} gepaarte Dateien")
 
@@ -141,8 +168,11 @@ def main(argv=None) -> int:
                 m = compute_pair_metrics(pr.audio, pr.truth.text, pr.hyp.text, mode)
                 m.model = model
                 pms.append(m)
+                master_rows.append(
+                    master_row(run_id, timestamp, model, mode, pr, m)
+                )
             all_per_file.extend(pms)
-            agg = aggregate(model, mode, pms, dur)
+            agg = aggregate(model, mode, pms, dur, total_cost, total_runtime)
             all_aggregates.append(agg)
             print(f"    [{mode}] WER={agg.wer*100:.1f}%  "
                   f"Acc={agg.accuracy*100:.1f}%  "
@@ -172,13 +202,18 @@ def main(argv=None) -> int:
     write_per_file_csv(run_dir / "per_file_metrics.csv", all_per_file)
     write_summary_csv(run_dir / "summary.csv", all_aggregates)
 
+    # Master-CSV (flach, Excel-tauglich) – nach Datum/Uhrzeit benannt, damit die
+    # Dateien chronologisch sortieren. Dies ist das Haupt-Auswertungsergebnis.
+    export_path = Path(args.out) / "exports" / f"{file_stamp}_auswertung.csv"
+    write_master_csv(export_path, master_rows)
+
     # Verlauf fortschreiben (vor dem Plotten, damit aktueller Lauf enthalten ist)
     history_path = Path(args.out) / "history.csv"
     append_history(history_path, run_id, timestamp, all_aggregates)
     history_rows = read_history(history_path)
 
     plot_files: list[str] = []
-    if not args.no_plots:
+    if args.plots:
         for mode in args.modes:
             f1 = run_dir / f"wer_vergleich_{mode}.png"
             plot_wer_comparison(all_aggregates, f1, mode)
@@ -192,6 +227,10 @@ def main(argv=None) -> int:
             plot_history(history_rows, f3, mode)
             if f3.exists():
                 plot_files.append(f3.name)
+            f4 = run_dir / f"effizienz_{mode}.png"
+            plot_efficiency(all_aggregates, f4, mode)
+            if f4.exists():
+                plot_files.append(f4.name)
 
     corpus_info = {
         "n_pairs": n_pairs_max,
@@ -212,15 +251,16 @@ def main(argv=None) -> int:
             "timestamp": timestamp,
             "tool_version": __version__,
             "truth_dir": str(args.truth),
-            "hyp_dirs": [str(d) for d in hyp_dirs],
+            "hyp_dirs": [str(d) for d in hyp_sources],
             "modes": args.modes,
             "models": sorted({a.model for a in all_aggregates}),
         }, f, ensure_ascii=False, indent=2)
 
-    print(f"\nFertig. Ergebnisse in: {run_dir}")
-    print(f"  - report.md, summary.csv, per_file_metrics.csv")
+    print(f"\nFertig.")
+    print(f"  - Master-CSV (Excel): {export_path}")
+    print(f"  - Detail/Audit in:    {run_dir}  (report.md, summary.csv, per_file_metrics.csv)")
     if plot_files:
-        print(f"  - {len(plot_files)} Diagramme (PNG)")
+        print(f"  - {len(plot_files)} Diagramme (PNG) in {run_dir}")
     print(f"  - Verlauf: {history_path}")
     return 0
 

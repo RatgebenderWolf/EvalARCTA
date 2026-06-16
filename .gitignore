@@ -17,3 +17,6 @@ env/
 # Beispieldaten nachvollziehbar im Repo dokumentiert sind. Bei großen
 # Audiodateien ggf. *.wav ausschließen:
 *.wav
+
+# LibreOffice/Office Sperrdateien
+.~lock.*#

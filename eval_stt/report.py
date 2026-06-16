@@ -45,6 +45,18 @@ Das **aggregierte WER** über den Korpus wird korrekt gewichtet berechnet
 (Σ Fehler / Σ Referenzwörter), nicht als Mittelwert der Datei-WER.
 Zusätzlich werden Mittelwert ± Standardabweichung der Datei-WER sowie ein
 95-%-Bootstrap-Konfidenzintervall (2000 Resamples) angegeben.
+
+**STT roh vs. STT + LLM:** Enthält eine Hypothese-Datei sowohl die rohe
+STT-Ausgabe (`text_raw`) als auch eine LLM-korrigierte Fassung (`text`), werden
+beide als getrennte „Modelle" ausgewertet (`… (STT roh)` bzw. `… + <llm>`). So
+ist direkt ablesbar, wie viel die LLM-Nachbearbeitung verbessert (oder
+verschlechtert).
+
+**Effizienz:** Sofern in den Daten vorhanden, werden je Modell die summierte
+Laufzeit und die Kosten ausgewiesen sowie der **Real-Time-Factor (RTF)** =
+Laufzeit / Audiodauer (kleiner = schneller als Echtzeit). Bei der korrigierten
+Fassung umfassen Laufzeit/Kosten beide Stufen (STT + LLM), bei der rohen Fassung
+nur den STT-Anteil.
 """
 
 
@@ -83,14 +95,26 @@ def _fmt_pct(x: float) -> str:
     return f"{x * 100:.1f}"
 
 
+def _fmt_num(x: float, digits: int = 2) -> str:
+    if x is None or x != x:  # None/NaN
+        return "—"
+    return f"{x:.{digits}f}"
+
+
 def _summary_table(aggregates: list[AggregateMetrics], mode: str) -> str:
     aggs = sorted([a for a in aggregates if a.mode == mode], key=lambda a: a.wer)
     if not aggs:
         return "_(keine Daten)_\n"
+    # Effizienz-Spalten nur zeigen, wenn überhaupt Daten vorhanden sind
+    show_eff = any(
+        (a.rtf == a.rtf) or (a.total_cost_usd == a.total_cost_usd) for a in aggs
+    )
+    eff_head = " RTF | Laufzeit s | Kosten $ |" if show_eff else ""
+    eff_sep = "---|---|---|" if show_eff else ""
     head = (
         "| Modell | WER % | 95%-CI | CER % | Acc % | MER % | F1 % | "
-        "Zahlen-Acc % | N (Wörter) |\n"
-        "|---|---|---|---|---|---|---|---|---|\n"
+        f"Zahlen-Acc % | N (Wörter) |{eff_head}\n"
+        f"|---|---|---|---|---|---|---|---|---|{eff_sep}\n"
     )
     lines = []
     for a in aggs:
@@ -98,10 +122,16 @@ def _summary_table(aggregates: list[AggregateMetrics], mode: str) -> str:
             f"{_fmt_pct(a.wer_ci_low)}–{_fmt_pct(a.wer_ci_high)}"
             if a.wer_ci_low == a.wer_ci_low else "—"
         )
+        eff = ""
+        if show_eff:
+            eff = (
+                f" {_fmt_num(a.rtf)} | {_fmt_num(a.total_runtime_seconds, 1)} | "
+                f"{_fmt_num(a.total_cost_usd, 4)} |"
+            )
         lines.append(
             f"| {a.model} | **{_fmt_pct(a.wer)}** | {ci} | {_fmt_pct(a.cer)} | "
             f"{_fmt_pct(a.accuracy)} | {_fmt_pct(a.mer)} | {_fmt_pct(a.f1)} | "
-            f"{_fmt_pct(a.num_accuracy)} | {a.n_ref_words} |"
+            f"{_fmt_pct(a.num_accuracy)} | {a.n_ref_words} |{eff}"
         )
     return head + "\n".join(lines) + "\n"
 

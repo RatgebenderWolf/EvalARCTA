@@ -1,0 +1,14 @@
+{
+  "audio": "Hochwassereinsatz.wav",
+  "text": "Einsatzleitung Leiben von Pumpe Persenbeug kommen. Hier Einsatzleitung Leiben, kommen. Hier Pumpe Persenbeug, Meldung Keller in der Donaustraße vier, weiterhin stark überflutet. Pumpe im Einsatz benötigen Sandsäcke. Kommen. Hier Einsatzleitung Leiben, verstanden, Sandsäcke sind unterwegs. Eintreffen in etwa zehn Minuten, kommen. Hier Pumpe Persenbeug, verstanden, Wasserstand steigt weiterhin leicht, beobachten die Lage, kommen. Hier Einsatzleitung Leiben, bleiben Sie weiter so vorgehen und Lageänderung sofort melden. Ende.",
+  "text_raw": "Einsatzleitung leiben von Pumpe Persenberg kommen. Hier in der Settung Leben kommen. Hier Pumpe Persenbeig, Meldung Keller in der Donaustraße vier, weiterhin stark überflutet. Pumpe im Einsatz benötigen Sandsäcke. Kommen Hier Einsatzleitungen leiben, verstanden, Sansizkiss sind unterwegs. Eintreffen in etwa zehn Minuten kommen. Hier Pumpe Persenberg verstanden, wassersteuernd steigt weiterhin leicht, beobachteten Lage, kommen. Hier einsatzung bleiben, weiter so vorgehen und Lageänderung sofort melden. Ende.",
+  "user_context": "",
+  "date": "2026-06-14",
+  "created_at": "2026-06-14T17:17:47",
+  "stt_model": "nvidia/parakeet-tdt-0.6b-v3",
+  "llm_model": "deepseek/deepseek-v4-flash",
+  "stt_runtime_seconds": 10.54,
+  "llm_runtime_seconds": 274.55,
+  "stt_cost_usd": 0.000931,
+  "llm_cost_usd": 0.006377
+}

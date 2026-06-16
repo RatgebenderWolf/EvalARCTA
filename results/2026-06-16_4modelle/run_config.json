@@ -1,0 +1,26 @@
+{
+  "run_id": "2026-06-16_4modelle",
+  "timestamp": "2026-06-16 20:55:50",
+  "tool_version": "1.0.0",
+  "truth_dir": "data/truth",
+  "hyp_dirs": [
+    "data/hypotheses/mai-transcribe und deepseek v4",
+    "data/hypotheses/parakeet und deepseek v4",
+    "data/hypotheses/Voxtral Mini und deepseek v4",
+    "data/hypotheses/Whisper Large V3 und deepseek v4"
+  ],
+  "modes": [
+    "strict",
+    "radio"
+  ],
+  "models": [
+    "microsoft/mai-transcribe-1.5 (STT roh)",
+    "microsoft/mai-transcribe-1.5 + deepseek/deepseek-v4-flash",
+    "mistralai/voxtral-mini-transcribe (STT roh)",
+    "mistralai/voxtral-mini-transcribe + deepseek/deepseek-v4-flash",
+    "nvidia/parakeet-tdt-0.6b-v3 (STT roh)",
+    "nvidia/parakeet-tdt-0.6b-v3 + deepseek/deepseek-v4-flash",
+    "openai/whisper-large-v3 (STT roh)",
+    "openai/whisper-large-v3 + deepseek/deepseek-v4-flash"
+  ]
+}
