@@ -208,15 +208,20 @@ def test_report(tmp: Path, aggs, per_file):
     print("\n[report]")
     pf = tmp / "per_file.csv"
     write_per_file_csv(pf, per_file)
-    rows = list(csv.DictReader(open(pf, encoding="utf-8")))
+    rows = list(csv.DictReader(open(pf, encoding="utf-8"), delimiter=";"))
     check("per_file_metrics.csv geschrieben", pf.exists() and len(rows) == len(per_file))
     check("per_file hat model-Spalte", "model" in rows[0])
 
     sm = tmp / "summary.csv"
     write_summary_csv(sm, aggs)
     head = open(sm, encoding="utf-8").readline()
+    check("summary.csv mit Semikolon getrennt", ";" in head and "," not in head, head.strip())
     check("summary.csv hat Effizienz-Spalten",
           all(c in head for c in ("total_cost_usd", "total_runtime_seconds", "rtf")), head.strip())
+    # Dezimalzahlen mit Komma (deutsches Excel): WER-Wert enthält ein Komma.
+    smrows = list(csv.DictReader(open(sm, encoding="utf-8"), delimiter=";"))
+    check("summary.csv nutzt Dezimalkomma", any("," in r["wer"] for r in smrows),
+          str([r["wer"] for r in smrows]))
 
     md = tmp / "report.md"
     write_markdown_report(md, "testrun", "2026-06-14 00:00:00", aggs, per_file,
@@ -242,9 +247,11 @@ def test_history(tmp: Path, aggs):
 
     append_history(hp, "neu", "2026-06-14 00:00:00", aggs)
     rows = read_history(hp)
-    header = open(hp, encoding="utf-8").readline().strip().split(",")
+    header = open(hp, encoding="utf-8").readline().strip().split(";")
     check("Header auf neues Schema migriert", header == HISTORY_FIELDS, str(header[-3:]))
     check("Alte Zeile erhalten", any(r["run_id"] == "alt" for r in rows))
+    old_wer = next(r["wer"] for r in rows if r["run_id"] == "alt")
+    check("Alte Zahl auf Dezimalkomma migriert", old_wer == "0,5", old_wer)
     check("Neue Zeilen angehängt", any(r["run_id"] == "neu" for r in rows))
     old_row = next(r for r in rows if r["run_id"] == "alt")
     check("Alte Zeile: neue Spalten leer aufgefüllt", old_row["rtf"] == "")
@@ -303,7 +310,7 @@ def test_export(tmp: Path):
     check("Stufe = STT+LLM", row["stufe"] == "STT+LLM")
     check("stt_model gesetzt", row["stt_model"] == "stt-x")
     check("llm_model gesetzt", row["llm_model"] == "llm-y")
-    check("cost_usd_total = 0.003", row["cost_usd_total"] == "0.003")
+    check("cost_usd_total = 0,003", row["cost_usd_total"] == "0,003")
     check("runtime_s_total = 10", row["runtime_s_total"] == "10")
     check("rtf = 1 (10s/10s)", row["rtf"] == "1")
     check("alle Spalten vorhanden", set(row.keys()) >= set(MASTER_COLUMNS))
@@ -321,10 +328,11 @@ def test_export(tmp: Path):
     p = tmp / "master.csv"
     write_master_csv(p, [row, row_raw])
     with open(p, "r", encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))
+        rows = list(csv.DictReader(f, delimiter=";"))
     check("CSV: 2 Zeilen", len(rows) == 2)
     check("CSV: Header-Reihenfolge stimmt",
           list(rows[0].keys()) == MASTER_COLUMNS)
+    check("CSV: Dezimalkomma bei wer", "," in rows[0]["wer"], rows[0]["wer"])
 
 
 def test_cli_endtoend(tmp: Path):
@@ -350,7 +358,7 @@ def test_cli_endtoend(tmp: Path):
           f"gefunden: {[p.name for p in exports]}")
     if exports:
         with open(exports[0], "r", encoding="utf-8-sig") as f:
-            mrows = list(csv.DictReader(f))
+            mrows = list(csv.DictReader(f, delimiter=";"))
         check("Master-CSV hat Zeilen", len(mrows) > 0)
         check("Master-CSV hat stt_model-Spalte",
               "stt_model" in (mrows[0].keys() if mrows else []))

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import csv
 from pathlib import Path
 
+from .csv_format import write_csv
 from .metrics import AggregateMetrics, PairMetrics
 
 METHODS_TEXT = """\
@@ -61,11 +61,8 @@ nur den STT-Anteil.
 
 
 def _write_csv(path: Path, rows: list[dict], fieldnames: list[str]) -> None:
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        for r in rows:
-            writer.writerow(r)
+    # Deutsches Excel-Format: Semikolon als Trenner, Komma als Dezimalzeichen.
+    write_csv(path, fieldnames, rows)
 
 
 def write_per_file_csv(path: Path, per_file: list[PairMetrics]) -> None:

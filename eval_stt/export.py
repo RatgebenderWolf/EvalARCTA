@@ -14,6 +14,8 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
+from .csv_format import DELIMITER
+
 # Maßgebliche Spaltenreihenfolge der Master-CSV.
 MASTER_COLUMNS = [
     "run_id",
@@ -53,7 +55,10 @@ MASTER_COLUMNS = [
 
 
 def _f(v) -> str:
-    """Formatiert Zahlen für CSV; leer bei None/NaN."""
+    """Formatiert Zahlen für CSV; leer bei None/NaN.
+
+    Dezimaltrennzeichen ist das Komma (deutsches Excel).
+    """
     if v is None:
         return ""
     try:
@@ -65,7 +70,7 @@ def _f(v) -> str:
     # ganze Zahlen ohne Nachkomma, sonst kompakt mit bis zu 6 Stellen
     if f == int(f):
         return str(int(f))
-    return f"{f:.6f}".rstrip("0").rstrip(".")
+    return f"{f:.6f}".rstrip("0").rstrip(".").replace(".", ",")
 
 
 def _raw_float(rec: dict, key: str):
@@ -144,11 +149,19 @@ def master_row(run_id: str, timestamp: str, model: str, mode: str,
 
 
 def write_master_csv(path: Path, rows: list[dict]) -> None:
-    """Schreibt die Master-CSV (UTF-8 mit BOM, damit Excel Umlaute korrekt liest)."""
+    """Schreibt die Master-CSV für deutsches Excel.
+
+    UTF-8 mit BOM (Umlaute), Semikolon als Spaltentrenner und Komma als
+    Dezimaltrennzeichen. Die Zahlenwerte sind bereits über :func:`_f` mit Komma
+    formatiert; hier wird nur der Spaltentrenner gesetzt.
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=MASTER_COLUMNS, extrasaction="ignore")
+        w = csv.DictWriter(
+            f, fieldnames=MASTER_COLUMNS, extrasaction="ignore",
+            delimiter=DELIMITER,
+        )
         w.writeheader()
         for r in rows:
             w.writerow(r)

@@ -7,9 +7,9 @@ plotten (Balkendiagramm über die Zeit).
 
 from __future__ import annotations
 
-import csv
 from pathlib import Path
 
+from .csv_format import read_rows, write_csv
 from .metrics import AggregateMetrics
 
 HISTORY_FIELDS = [
@@ -18,6 +18,10 @@ HISTORY_FIELDS = [
     "num_accuracy", "wer_mean", "wer_std", "wer_ci_low", "wer_ci_high",
     "total_cost_usd", "total_runtime_seconds", "rtf",
 ]
+
+# Textspalten (alle übrigen Felder sind Zahlen und nutzen das Dezimalkomma).
+_TEXT_FIELDS = {"run_id", "timestamp", "model", "mode"}
+_NUMERIC_FIELDS = [c for c in HISTORY_FIELDS if c not in _TEXT_FIELDS]
 
 
 def append_history(history_path: Path, run_id: str, timestamp: str,
@@ -34,26 +38,33 @@ def append_history(history_path: Path, run_id: str, timestamp: str,
     history_path = Path(history_path)
     existing = read_history(history_path)  # alte Zeilen (ggf. ohne neue Spalten)
 
-    # Zeilen früherer Läufe mit gleicher run_id verwerfen (Ersetzen statt Dublette)
-    rows = [r for r in existing if r.get("run_id") != run_id]
+    # Zeilen früherer Läufe mit gleicher run_id verwerfen (Ersetzen statt Dublette).
+    # Eingelesene Zahlen früherer Läufe (evtl. noch mit Dezimalpunkt) auf das
+    # deutsche Komma-Format umstellen, damit die Datei einheitlich bleibt.
+    rows = [_to_de_row(r) for r in existing if r.get("run_id") != run_id]
     for agg in aggregates:
         row = {"run_id": run_id, "timestamp": timestamp}
         for k in HISTORY_FIELDS[2:]:
             row[k] = getattr(agg, k)
         rows.append(row)
 
-    with open(history_path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(
-            f, fieldnames=HISTORY_FIELDS, extrasaction="ignore", restval=""
-        )
-        writer.writeheader()
-        for r in rows:
-            writer.writerow(r)
+    # write_csv stellt float-Werte auf Dezimalkomma um; bereits als Text
+    # vorliegende Zahlen wurden oben über _to_de_row migriert.
+    write_csv(history_path, HISTORY_FIELDS, rows,
+              extrasaction="ignore", restval="")
+
+
+def _to_de_row(row: dict) -> dict:
+    """Stellt die Zahlenfelder einer eingelesenen Zeile auf Dezimalkomma um."""
+    out = dict(row)
+    for k in _NUMERIC_FIELDS:
+        v = out.get(k)
+        if isinstance(v, str):
+            out[k] = v.replace(".", ",")
+    return out
 
 
 def read_history(history_path: Path) -> list[dict]:
-    history_path = Path(history_path)
-    if not history_path.exists():
-        return []
-    with open(history_path, "r", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+    # Trenner wird automatisch erkannt, damit auch ältere, mit Komma getrennte
+    # Verlaufsdateien noch gelesen werden können.
+    return read_rows(history_path)

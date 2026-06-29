@@ -8,8 +8,11 @@ results/exports/<JJJJ-MM-TT_HHMMSS>_auswertung.csv
 ```
 
 Der Dateiname enthält Datum und Uhrzeit, damit die Exporte chronologisch
-sortieren. Die Datei ist **UTF-8 mit BOM** kodiert (Excel zeigt Umlaute korrekt)
-und mit Komma getrennt.
+sortieren. Die Datei ist **UTF-8 mit BOM** kodiert (Excel zeigt Umlaute korrekt),
+verwendet **Semikolon (`;`) als Spaltentrenner** und **Komma (`,`) als
+Dezimaltrennzeichen** – so öffnet ein deutsch eingestelltes Excel die Datei
+direkt korrekt in Spalten, mit Zahlen als Zahlen. (Dasselbe Format gilt für die
+Detail-CSVs `summary.csv`/`per_file_metrics.csv` und für `history.csv`.)
 
 **Granularität:** Eine Zeile = ein **Audio** × ein **Modell** × ein
 **Normalisierungsmodus** × eine **Stufe**. Bei 7 Audios, 4 STT-Modellen

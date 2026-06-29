@@ -197,7 +197,7 @@ sortieren und in Excel auswerten lassen:
 
 | Datei | Ort | Inhalt |
 |---|---|---|
-| `<JJJJ-MM-TT_HHMMSS>_auswertung.csv` | `results/exports/` | **Master-CSV** – eine Zeile je Audio × Modell × Modus × Stufe, mit getrennten `stt_model`/`llm_model`, allen Kennzahlen, Kosten und Laufzeit (UTF-8 + BOM). Spalten siehe [`csv-spalten.md`](csv-spalten.md). |
+| `<JJJJ-MM-TT_HHMMSS>_auswertung.csv` | `results/exports/` | **Master-CSV** – eine Zeile je Audio × Modell × Modus × Stufe, mit getrennten `stt_model`/`llm_model`, allen Kennzahlen, Kosten und Laufzeit (UTF-8 + BOM, `;`-getrennt, Dezimalkomma). Spalten siehe [`csv-spalten.md`](csv-spalten.md). |
 
 Daneben je Lauf in `results/<run_id>/` ein Detail-/Audit-Satz:
 

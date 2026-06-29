@@ -245,7 +245,7 @@ chronologisch sortieren:
 
 | Datei | Ort | Inhalt |
 |---|---|---|
-| `<JJJJ-MM-TT_HHMMSS>_auswertung.csv` | `results/exports/` | **Master-CSV** – eine Zeile je **Audio × Modell × Modus × Stufe**, mit getrennten Spalten `stt_model`/`llm_model`, allen Kennzahlen, **Kosten und Laufzeit**. UTF-8 mit BOM (Excel-Umlaute). Damit alle Excel-Pivot-Auswertungen ohne Tool-Anpassung. **Spalten + Formeln: [`docs/csv-spalten.md`](docs/csv-spalten.md).** |
+| `<JJJJ-MM-TT_HHMMSS>_auswertung.csv` | `results/exports/` | **Master-CSV** – eine Zeile je **Audio × Modell × Modus × Stufe**, mit getrennten Spalten `stt_model`/`llm_model`, allen Kennzahlen, **Kosten und Laufzeit**. UTF-8 mit BOM (Excel-Umlaute), **Semikolon-getrennt mit Dezimalkomma** (deutsches Excel). Damit alle Excel-Pivot-Auswertungen ohne Tool-Anpassung. **Spalten + Formeln: [`docs/csv-spalten.md`](docs/csv-spalten.md).** |
 
 Daneben je Lauf ein Detail-/Audit-Satz in `results/<run-id>/`:
 

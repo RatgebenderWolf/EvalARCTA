@@ -150,7 +150,8 @@ def plot_history(history_rows: list[dict], out_path: Path, mode: str) -> None:
     lut: dict[tuple[str, str], float] = {}
     for r in rows:
         try:
-            lut[(r["run_id"], r["model"])] = float(r["wer"]) * 100
+            # WER kann je nach CSV-Format mit Punkt oder Komma vorliegen.
+            lut[(r["run_id"], r["model"])] = float(str(r["wer"]).replace(",", ".")) * 100
         except (ValueError, KeyError):
             continue
 
