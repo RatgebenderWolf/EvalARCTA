@@ -96,10 +96,19 @@ die Wortmetriken ein. Gepaart wird Truth ↔ Hypothese über das Feld **`audio`*
 }
 ```
 
-### 3.3 Hypothese – Pipeline-Format (STT + optionale LLM-Korrektur)
+### 3.3 Hypothese – Format 2 (drei Stufen, ab 0.2.0)
 
-Flach in `data/hypotheses/` abgelegt; enthält **rohes STT und korrigierte Fassung
-in einer Datei**:
+Eine Datei je Audio mit `format_version: 2` und den Stufen `outputs.asr`
+(reiner STT-Output), `outputs.llm` (STT + LLM ohne Wissensbasis) und
+`outputs.llm_kb` (STT + LLM mit Wissensbasis), dazu Modell-, Parameter-,
+Wissensbasis- und Versionsangaben. Vollständige Spezifikation:
+[`hypothesen-format.md`](hypothesen-format.md). Die Referenzen können zusätzlich
+als `labels.json` aus dem Export des Aufnahme-Tools gelesen werden
+(`loader.load_labels_json`; eine Datei gilt für Mikrofon- und Funkspur).
+
+### 3.4 Hypothese – älteres Pipeline-Format (STT + LLM-Korrektur)
+
+Enthält **rohes STT und korrigierte Fassung in einer Datei**:
 
 ```json
 {
@@ -128,17 +137,21 @@ in einer Datei**:
 
 ## 4. Ableitung der Modell-Serien (`loader.load_hyp_models`)
 
-Aus *einer* Pipeline-Datei werden **bis zu zwei** Auswertungs-Serien erzeugt:
+Jede Serie gehört zu genau einer **Stufe** (`Sample.stage`):
 
-| Serie | Quelltext | Label | Kosten / Laufzeit |
-|---|---|---|---|
-| korrigiert | `text` | `<stt> + <llm>` (bzw. `model`/Ordner) | STT **+** LLM |
-| roh (STT) | `text_raw` | `<stt> (STT roh)` | nur STT |
+| Stufe | Bedeutung | Format 2: Quelle / Label | älteres Format: Quelle / Label | Kosten / Laufzeit |
+|---|---|---|---|---|
+| `asr` | reiner STT-Output | `outputs.asr` / `<stt> \| ASR` | `text_raw` / `<stt> (STT roh)` | nur STT |
+| `llm` | STT + LLM ohne Wissensbasis | `outputs.llm` / `<stt> + <llm> \| LLM` | – | STT + LLM |
+| `llm_kb` | STT + LLM mit Wissensbasis | `outputs.llm_kb` / `<stt> + <llm> \| LLM+KB` | `text` / `<stt> + <llm>` | STT + LLM |
 
-Die rohe Serie wird **nur** angelegt, wenn `text_raw` vorhanden ist **und** sich
-von `text` unterscheidet (sonst gäbe es keinen Unterschied zu messen). Dadurch
-stehen reines STT und STT+LLM als getrennte „Modelle" nebeneinander in derselben
-Tabelle – der direkte Beleg, wie viel die LLM-Korrektur bringt.
+Im älteren Format gilt die korrigierte Fassung als `llm_kb`, weil ARCTA die
+Wissensbasis damals immer im Prompt hatte. Die rohe Serie wird dort **nur**
+angelegt, wenn `text_raw` vorhanden ist **und** sich von `text` unterscheidet.
+Dateien mit nur `model` (reine STT-Ausgabe) ergeben die Stufe `asr`.
+
+Die Faktoren (Szenario, Besetzung, Sprechweise, Kanal) liest `design.py` aus dem
+Audionamen `<szenario>_<besetzung>_<variante>_<kanal>.wav`.
 
 `expand_hyp_sources()` akzeptiert sowohl Ordner als auch einzelne `*.json`-Dateien
 (deren Elternordner als Quelle dient), sodass `--hyp data/hypotheses` **und**
@@ -230,8 +243,9 @@ automatisch mit Leerwerten aufgefüllt.
   haben keinen Einfluss – das misst die für den Funk relevante Information.
 - **Zahlen als Einzelziffern (radio).** Bei Koordinaten ist die Ziffernfolge der
   eigentliche Inhalt; `21` und `einundzwanzig` sollen gleich gewertet werden.
-- **STT-roh und STT+LLM getrennt.** Beide aus derselben Datei → der Mehrwert der
-  LLM-Korrektur ist direkt und fair vergleichbar.
+- **Drei Stufen getrennt (`asr`, `llm`, `llm_kb`).** Alle aus derselben Datei und
+  demselben STT-Lauf → der Beitrag des LLM und der Wissensbasis ist direkt und
+  fair vergleichbar (Ablation).
 - **Gewichtetes Korpus-WER + Bootstrap-CI.** Statistisch sauber statt naivem
   Mittelwert; das CI zeigt, ob ein Modellunterschied belastbar ist.
 - **Effizienz neben Genauigkeit.** Kosten, Laufzeit und RTF erlauben die Abwägung

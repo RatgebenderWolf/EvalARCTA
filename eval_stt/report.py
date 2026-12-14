@@ -46,16 +46,17 @@ Das **aggregierte WER** über den Korpus wird korrekt gewichtet berechnet
 Zusätzlich werden Mittelwert ± Standardabweichung der Datei-WER sowie ein
 95-%-Bootstrap-Konfidenzintervall (2000 Resamples) angegeben.
 
-**STT roh vs. STT + LLM:** Enthält eine Hypothese-Datei sowohl die rohe
-STT-Ausgabe (`text_raw`) als auch eine LLM-korrigierte Fassung (`text`), werden
-beide als getrennte „Modelle" ausgewertet (`… (STT roh)` bzw. `… + <llm>`). So
-ist direkt ablesbar, wie viel die LLM-Nachbearbeitung verbessert (oder
-verschlechtert).
+**Stufen:** Jede Hypothese wird je Verarbeitungsstufe als eigene Serie
+ausgewertet: `asr` (reiner STT-Output), `llm` (STT + LLM-Nachkorrektur ohne
+Wissensbasis) und `llm_kb` (STT + LLM-Nachkorrektur mit Wissensbasis). Alle
+Stufen beruhen auf demselben STT-Lauf; der Vergleich `llm` vs. `asr` zeigt den
+Beitrag des LLM, `llm_kb` vs. `llm` den Beitrag der Wissensbasis. Dateien im
+älteren Format liefern nur `asr` (`… (STT roh)`) und `llm_kb` (`… + <llm>`).
 
 **Effizienz:** Sofern in den Daten vorhanden, werden je Modell die summierte
 Laufzeit und die Kosten ausgewiesen sowie der **Real-Time-Factor (RTF)** =
-Laufzeit / Audiodauer (kleiner = schneller als Echtzeit). Bei der korrigierten
-Fassung umfassen Laufzeit/Kosten beide Stufen (STT + LLM), bei der rohen Fassung
+Laufzeit / Audiodauer (kleiner = schneller als Echtzeit). Bei `llm` und
+`llm_kb` umfassen Laufzeit/Kosten STT + LLM der jeweiligen Stufe, bei `asr`
 nur den STT-Anteil.
 """
 

@@ -18,10 +18,12 @@ Ein lokal laufendes Python-Werkzeug, das **Speech-to-Text- (STT) und LLM-Transkr
 mit gelabelten **Wahrheitsdaten (truth)** auf **Wortebene** vergleicht und daraus
 wissenschaftlich verwertbare Kennzahlen, Tabellen und Diagramme erzeugt.
 
-Entwickelt für die Auswertung von **Feuerwehr-/BOS-Sprechfunk-Übungen** (deutsche
-Sprache), bei denen Koordinaten und Rufnamen korrekt erkannt werden müssen. Ziel:
-**objektiv vergleichen, welches STT-Modell und welches LLM für die eigene Anwendung
-am besten geeignet sind** – und den Fortschritt über mehrere Projektstände dokumentieren.
+Entwickelt für die Auswertung von **Feuerwehr-/BOS-Sprechfunk** (deutsche Sprache),
+bei dem Koordinaten und Rufnamen korrekt erkannt werden müssen, und für die
+Masterarbeit „Evaluating Knowledge-Based LLM Post-Correction for Automatic Speech
+Recognition of Dialectal Fire Department Radio Communications in Lower Austria“.
+Ziel: **objektiv messen, wie viel die LLM-Nachkorrektur und die Wissensbasis von
+ARCTA bringen** – getrennt nach Dialekt/Standarddeutsch und Mikrofon/Funk.
 
 ---
 
@@ -45,15 +47,35 @@ am besten geeignet sind** – und den Fortschritt über mehrere Projektstände d
 
 ## Was macht das Tool?
 
-Pro Audioaufnahme liegt eine **Hypothese** (Ausgabe eines STT-Modells oder einer
-LLM-Nachbearbeitung) und eine **Truth** (manuell gelabelte, korrekte Transkription)
-vor. EvalARCTA:
+ARCTA verarbeitet jede Aufnahme in bis zu **drei Stufen**. EvalARCTA bewertet jede
+Stufe für sich, sodass der Beitrag jeder Komponente sichtbar wird:
+
+| Stufe | Was wird bewertet | Frage |
+|---|---|---|
+| `asr` | reiner Output der Spracherkennung (STT) | Wie gut ist das STT-Modell allein? |
+| `llm` | STT + LLM-Nachkorrektur **ohne** Wissensbasis | Was bringt das LLM? (`llm` vs. `asr`, H2b) |
+| `llm_kb` | STT + LLM-Nachkorrektur **mit** Wissensbasis | Was bringt die Wissensbasis? (`llm_kb` vs. `llm`, H2a) |
+
+Alle drei Stufen beruhen auf demselben STT-Lauf. Unterschiede in der WER gehen
+deshalb nur auf das LLM bzw. die Wissensbasis zurück.
+
+Zusätzlich werden die Aufnahmen nach **Faktoren** unterschieden, die aus dem
+Audionamen `<szenario>_<besetzung>_<variante>_<kanal>.wav` gelesen werden:
+
+| Faktor | Werte | Frage |
+|---|---|---|
+| Sprechweise (`variant`) | `std` = Standarddeutsch, `dial` = Dialekt | Wie stark erhöht Dialekt die WER? (RQ3) |
+| Kanal (`channel`) | `mic` = Mikrofon, `sdr` = Funk (PMR446 → SDR) | Wie stark erhöht die Funkstrecke die WER? (RQ1) |
+
+Pro Audioaufnahme liegt eine **Hypothese** (Ausgabe von ARCTA, je Stufe) und eine
+**Truth** (manuell gelabelte, korrekte Transkription) vor. EvalARCTA:
 
 1. lädt beide als JSON, paart sie über den Audio-Dateinamen,
 2. **normalisiert** den Text (Kleinschreibung, Satzzeichen weg, Zahlbehandlung),
-3. berechnet pro Datei und aggregiert pro Modell die **Fehler-Kennzahlen** (WER, CER, …),
+3. berechnet pro Datei und aggregiert pro Modell und Stufe die **Fehler-Kennzahlen**
+   (WER, CER, …),
 4. schreibt als **Hauptergebnis eine flache Master-CSV** (`results/exports/<datum_zeit>_auswertung.csv`)
-   mit getrennten Spalten für `stt_model`/`llm_model`, alle Kennzahlen, Kosten und
+   mit Spalten für Stufe, Faktoren, `stt_model`/`llm_model`, alle Kennzahlen, Kosten und
    Laufzeit – fertig für Pivot-Auswertungen in **Excel**; daneben Detail-CSVs und
    einen **Markdown-Report** (Diagramme optional mit `--plots`),
 5. führt einen **Verlauf** (`history.csv`) fort, sodass neue Läufe gegen frühere
@@ -80,7 +102,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 
 # 3) Auswertung über alle Hypothesen starten
-#    (flache Pipeline-Dateien ODER ein Ordner je Modell – beides geht)
+#    (ein Ordner je Experiment; jede Datei liefert die Stufen asr, llm, llm_kb)
 python evaluate.py --truth data/truth --hyp data/hypotheses/*
 
 # Hauptergebnis: results/exports/<datum_zeit>_auswertung.csv  (eine CSV für Excel)
@@ -110,25 +132,62 @@ vorgelagerten STT-Läufe frei.)
 
 ## Datenformat & Ordnerstruktur
 
-Truth- und Hypothese-Dateien sind **JSON**. Ausgewertet wird das Feld **`text`**;
-fehlt es, werden die `segments[].text` zusammengefügt. Es werden **zwei Formate**
-unterstützt:
+Was in welchen Ordner gehört, steht auch in den README-Dateien in
+[`data/`](data/README.md), [`data/truth/`](data/truth/README.md),
+[`data/hypotheses/`](data/hypotheses/README.md) und [`results/`](results/README.md).
+Daten und Ergebnisse werden nicht zu GitHub hochgeladen.
 
-**a) Klassisch** (ein Modell je Unterordner):
+### Referenzen (Truth)
+
+**a) Export des Aufnahme-Tools** (empfohlen):
+[Audio_Dataset_creation](https://github.com/RatgebenderWolf/Audio_Dataset_creation)
+legt je Aufnahme eine `labels.json` ab
+(`export/<szenario>/<besetzung>/<std|dial>/labels.json`). EvalARCTA liest alle
+`labels.json` im Truth-Ordner rekursiv. Jede gilt für die Mikrofon- **und** die
+Funkspur derselben Aufnahme (`…_mic.wav` und `…_sdr.wav`).
+
+```bash
+python evaluate.py --truth ~/Funk_Datensatz/export --hyp data/hypotheses/<experiment_id>
+```
+
+**b) Einzelne JSON-Dateien** direkt im Truth-Ordner, eine je Audio:
+
+```json
+{ "audio": "Brandeinsatz.wav", "duration": 31.8, "text": "Florian Melk von Tank Leiben kommen …" }
+```
+
+Ausgewertet wird das Feld **`text`**; fehlt es, werden die `segments[].text`
+zusammengefügt.
+
+### Hypothesen (Ausgaben von ARCTA)
+
+**Format 2 – drei Stufen in einer Datei** (empfohlen, ab 0.2.0): eine Datei je
+Audio mit `outputs.asr`, `outputs.llm` und `outputs.llm_kb`.
 
 ```json
 {
-  "audio": "FF Funkübung_03.wav",
-  "duration": 31.831,
-  "language": "de",
-  "model": "nvidia/parakeet-tdt-0.6b-v3",
-  "text": "Feuerwehr Leiben von Feuerwehr Lehen. ...",
-  "segments": [ { "start": 0.0, "end": 2.19, "text": "..." } ]
+  "format_version": 2,
+  "experiment_id": "2027-02-15_whisper-l3_qwen3.5-9b",
+  "audio": "hochwasser_donau_A_dial_sdr.wav",
+  "stt": { "model": "openai/whisper-large-v3", "mode": "local", "runtime_seconds": 31.2 },
+  "llm": { "model": "qwen3.5:9b", "mode": "local", "params": { "temperature": 0 } },
+  "knowledge_base": { "version": "1.0", "sha256": "1c7e…" },
+  "outputs": {
+    "asr":    { "text": "… reiner STT-Output …" },
+    "llm":    { "text": "… STT + LLM ohne Wissensbasis …", "runtime_seconds": 48.0 },
+    "llm_kb": { "text": "… STT + LLM mit Wissensbasis …",  "runtime_seconds": 55.3 }
+  }
 }
 ```
 
-**b) Pipeline-Format** (rohes STT **und** optionale LLM-Korrektur in *einer*
-Datei, flach in `data/hypotheses/` abgelegt):
+Daraus entstehen drei Serien, z. B. `openai/whisper-large-v3 | ASR`,
+`… + qwen3.5:9b | LLM` und `… + qwen3.5:9b | LLM+KB`. Das vollständige Format
+(Pflichtfelder, Regeln für `text`, Reproduzierbarkeit) steht in
+**[`docs/hypothesen-format.md`](docs/hypothesen-format.md)**; was dafür in ARCTA
+noch umzusetzen ist, in [`docs/ARCTA_TODO.md`](docs/ARCTA_TODO.md).
+
+**Älteres Pipeline-Format** (ARCTA bis Format 1): `text_raw` (STT) und `text`
+(LLM-korrigiert) in einer Datei.
 
 ```json
 {
@@ -142,69 +201,40 @@ Datei, flach in `data/hypotheses/` abgelegt):
 }
 ```
 
-Aus einer Pipeline-Datei werden **automatisch bis zu zwei Auswertungs-Serien**
-abgeleitet: die rohe STT-Ausgabe (`… (STT roh)`, aus `text_raw`) und die
-korrigierte Ausgabe (`… + <llm_model>`, aus `text`). So ist direkt ablesbar, wie
-viel die LLM-Nachbearbeitung verbessert. Sind `*_runtime_seconds`/`*_cost_usd`
-befüllt, fließen sie als **Laufzeit, Kosten und Real-Time-Factor** in Report und
-`summary.csv` ein (roh = nur STT-Anteil, korrigiert = STT + LLM).
+Daraus entstehen zwei Serien: `text_raw` als Stufe `asr` (`… (STT roh)`) und
+`text` als Stufe `llm_kb` (`… + <llm_model>`), weil ARCTA damals die
+Wissensbasis immer im Prompt hatte. Die Stufe `llm` gibt es in diesem Format nicht.
 
-Die **Zuordnung Truth ↔ Hypothese** erfolgt über das Feld `audio` (bzw. den
-Dateinamen ohne Endung, case-insensitive) – der Hypothese-Dateiname selbst (z. B.
-mit Zeitstempel) ist egal. Der **Modellname** wird aus `stt_model`/`llm_model`
-gebildet, sonst aus `model`, sonst aus dem Ordnernamen.
+**Reine STT-Ausgabe** (ein Modell je Unterordner, Feld `model`): wird als Stufe
+`asr` ausgewertet.
 
-Mögliche Strukturen (beide funktionieren, auch gemischt):
+### Zuordnung und Kosten
+
+Die **Zuordnung Truth ↔ Hypothese** erfolgt über das Feld `audio` (Dateiname ohne
+Endung, Groß-/Kleinschreibung egal); der Dateiname der JSON-Datei ist egal. Sind
+Laufzeit und Kosten angegeben, fließen sie als **Laufzeit, Kosten und
+Real-Time-Factor** in die Auswertung ein: bei `asr` nur der STT-Anteil, bei `llm`
+und `llm_kb` STT + LLM der jeweiligen Stufe.
+
+### Ordnerstruktur
 
 ```
 EvalARCTA/
-├── data/
-│   ├── truth/                              # gelabelte Wahrheitsdaten (*.json)
-│   │   ├── Ausrückemeldung_gelabelt.json
-│   │   └── Brandeinsatz_gelabelt.json
-│   └── hypotheses/
-│       ├── parakeet und deepseek v4/       # ein Ordner je Modell(-Pipeline) …
-│       │   ├── Ausrückemeldung_….json      #   … mit je einer Pipeline-Datei pro Audio
-│       │   └── Brandeinsatz_….json
-│       ├── whisper-large-v3 und deepseek v4/
-│       │   └── …
-│       └── Ausrückemeldung_….json          # ODER flache Pipeline-Dateien direkt hier
-├── results/
+├── data/                                   # nicht im Repository
+│   ├── truth/                              # Referenzen: labels.json-Export oder *.json
+│   │   └── <szenario>/<besetzung>/<std|dial>/labels.json
+│   └── hypotheses/                         # Ausgaben von ARCTA
+│       └── <experiment_id>/                # ein Ordner je Experiment …
+│           └── <szenario>_<besetzung>_<variante>_<kanal>.json   # … eine Datei je Audio
+├── results/                                # nicht im Repository, vom Tool erzeugt
 │   ├── exports/                            # ← Master-CSVs (eine je Lauf, nach Datum/Zeit)
 │   ├── <run-id>/                           # Detail/Audit je Lauf (report.md, summary.csv …)
 │   └── history.csv                         # Verlauf über alle Läufe
-├── docs/                                   # architecture.md, csv-spalten.md
+├── docs/                                   # Architektur, CSV-Spalten, Format, ARCTA-TODO
 ├── eval_stt/                               # Python-Paket (Logik)
 ├── evaluate.py                             # CLI-Einstiegspunkt
 └── run.sh                                  # Komfort-Starter
 ```
-
-> **STT vs. STT+LLM:** Liegen in einer Datei sowohl `text_raw` (rohes STT) als auch
-> `text` (LLM-korrigiert), erzeugt das Tool daraus **zwei Serien** (`… (STT roh)` und
-> `… + <llm_model>`). So stehen reine STT-Modelle **und** die LLM-Korrektur in
-> derselben Vergleichstabelle. Die Modell-Unterordner dürfen Leerzeichen enthalten.
-
----
-
-### Neu in 0.2.0: Daten aus dem Versuchsdesign der Masterarbeit
-
-* **Referenzen direkt aus dem Aufnahme-Tool:** Liegt im Truth-Ordner der Export von
-  [Audio_Dataset_creation](https://github.com/RatgebenderWolf/Audio_Dataset_creation)
-  (`export/<szenario>/<besetzung>/<variante>/labels.json`), werden alle
-  `labels.json` rekursiv gelesen. Jede gilt für die Mikrofon- **und** die Funkspur
-  derselben Aufnahme.
-
-  ```bash
-  python evaluate.py --truth ~/Funk_Datensatz/export --hyp hyp/<experiment_id>
-  ```
-
-* **Hypothesen im Format 2:** eine Datei je Audio mit den Stufen `asr`, `llm` (ohne
-  Wissensbasis) und `llm_kb` (mit Wissensbasis). Spezifikation für ARCTA:
-  **[`docs/hypothesen-format.md`](docs/hypothesen-format.md)**. Was dafür in ARCTA
-  noch zu tun ist: [`docs/ARCTA_TODO.md`](docs/ARCTA_TODO.md).
-* **Faktoren** (Szenario, Besetzung, Sprechweise `std`/`dial`, Kanal `mic`/`sdr`)
-  werden aus dem Audionamen `<szenario>_<besetzung>_<variante>_<kanal>.wav`
-  gelesen und als eigene Spalten in die Master-CSV geschrieben.
 
 ---
 
@@ -230,6 +260,10 @@ ausgegeben:
 Beide ergeben im `radio`-Modus dieselbe Ziffernfolge `2 1 9 4 1 8` und gelten damit
 als inhaltlich gleich – genau das, was für Koordinaten zählt. Im `strict`-Modus
 hingegen werden sie als verschieden gewertet.
+
+> **Maßgeblich für die Masterarbeit ist der `radio`-Modus**, weil der Inhalt
+> zählt: „einundzwanzig“, „21“ und „zwo eins“ ergeben alle `2 1`. `strict` wird
+> nur ergänzend ausgegeben.
 
 > **Designentscheidung:** Zahlen werden bewusst in **Einzelziffern** zerlegt, weil
 > bei Koordinaten die Ziffernfolge der eigentliche Inhalt ist. Der Konnektor `und`
@@ -353,13 +387,13 @@ Die Master-CSV (`results/exports/<datum_zeit>_auswertung.csv`) wird immer erzeug
 **Beispiele:**
 
 ```bash
-# Alle Modellordner, beide Modi, automatische Lauf-ID
+# Alle Experiment-Ordner, beide Modi, automatische Lauf-ID
 python evaluate.py --truth data/truth --hyp data/hypotheses/*
 
-# Nur zwei bestimmte Modelle, nur Funk-Modus, eigene Lauf-ID
-python evaluate.py --truth data/truth \
-  --hyp data/hypotheses/whisper-large-v3 data/hypotheses/parakeet-tdt-0.6b-v3 \
-  --modes radio --run-id "2026-06-06_stt_only"
+# Ein Experiment gegen den Export des Aufnahme-Tools, nur Funk-Modus, eigene Lauf-ID
+python evaluate.py --truth ~/Funk_Datensatz/export \
+  --hyp data/hypotheses/2027-02-15_whisper-l3_qwen3.5-9b \
+  --modes radio --run-id "2027-02-15_hauptlauf"
 ```
 
 ---
@@ -429,14 +463,22 @@ Siehe `requirements.txt` (Python >= 3.10).
 
 ## FAQ
 
-**Wie füge ich ein neues Modell hinzu?**
-Neuen Unterordner unter `data/hypotheses/<modellname>/` anlegen, die JSONs hineinlegen
-(gleiche Audio-Dateinamen wie in `data/truth/`) und `evaluate.py` erneut laufen lassen.
+**Wie füge ich ein neues Modell oder Experiment hinzu?**
+ARCTA mit der neuen Modellkombination laufen lassen und die Ausgabe als eigenen
+Ordner `data/hypotheses/<experiment_id>/` ablegen (gleiche Audio-Namen wie in den
+Referenzen). Dann `evaluate.py` erneut starten. Jede Datei liefert automatisch die
+drei Stufen `asr`, `llm` und `llm_kb`.
 
 **Wie füge ich neue Audios hinzu?**
-Truth-JSON nach `data/truth/` legen und die zugehörige Hypothese-JSON in jeden
-Modellordner. Gepaart wird automatisch über den Audio-Namen; fehlende Paare werden
-im Report als Hinweis gemeldet.
+Die Referenz (`labels.json` aus dem Aufnahme-Tool oder Truth-JSON) nach
+`data/truth/` legen und die zugehörige Hypothese in jeden Experiment-Ordner.
+Gepaart wird automatisch über den Audio-Namen; fehlende Paare werden im Report als
+Hinweis gemeldet.
+
+**Wie sehe ich, was das LLM und die Wissensbasis bringen?**
+In der Master-CSV nach `stufe` vergleichen: `llm` − `asr` ist der Beitrag des LLM,
+`llm_kb` − `llm` der Beitrag der Wissensbasis. Für Dialekt und Funk zusätzlich nach
+`variant` bzw. `channel` aufteilen.
 
 **Warum sehe ich bei einem Modell „—" bei der Zahlen-Accuracy?**
 Das passiert im `strict`-Modus (dort sind Zahlen Wörter, keine Ziffern-Token) oder
