@@ -13,9 +13,16 @@ env/
 .idea/
 .vscode/
 
-# Hinweis: results/ und data/ werden NICHT ignoriert, damit Läufe und
-# Beispieldaten nachvollziehbar im Repo dokumentiert sind. Bei großen
-# Audiodateien ggf. *.wav ausschließen:
+# Daten und Ergebnisse bleiben lokal und werden nicht hochgeladen.
+# Versioniert werden nur die README.md-Dateien, die beschreiben, was in den
+# Ordnern abgelegt werden muss.
+/data/**
+!/data/**/
+!/data/**/README.md
+/results/**
+!/results/README.md
+
+# Audio
 *.wav
 
 # LibreOffice/Office Sperrdateien

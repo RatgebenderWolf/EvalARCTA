@@ -12,7 +12,7 @@
 > und 8). Ergebnisse vor einer Veröffentlichung selbst nachprüfen. Nutzung auf eigene
 > Verantwortung.
 
-**Eval**uation of **A**utomatic **R**adio **C**ommunication **T**ranscription **A**ssessment
+**Eval**uation of **ARCTA** – **A**utomated **R**adio **C**ommunication **T**ranscription & **A**nalysis
 
 Ein lokal laufendes Python-Werkzeug, das **Speech-to-Text- (STT) und LLM-Transkriptionen**
 mit gelabelten **Wahrheitsdaten (truth)** auf **Wortebene** vergleicht und daraus

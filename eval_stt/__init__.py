@@ -1,6 +1,6 @@
 """EvalARCTA – Evaluierungstool für STT/LLM-Transkriptionen.
 
-ARCTA = Automatic Radio Communication Transcription Assessment.
+ARCTA = Automated Radio Communication Transcription & Analysis.
 Vergleicht Speech-to-Text-/LLM-Ausgaben mit gelabelten Wahrheitsdaten auf
 Wortebene und erzeugt wissenschaftlich verwertbare Kennzahlen, Tabellen
 und Diagramme.

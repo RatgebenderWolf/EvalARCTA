@@ -2,7 +2,7 @@
 
 Es werden zwei Formate unterstützt:
 
-1. Klassisch (wie FF Funkübung_03.json) – ein Modell je Unterordner:
+1. Klassisch – ein Modell je Unterordner:
     {
       "audio": "FF Funkübung_03.wav",
       "model": "nvidia/parakeet-tdt-0.6b-v3",
