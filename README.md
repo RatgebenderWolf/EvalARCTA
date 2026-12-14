@@ -1,5 +1,17 @@
 # EvalARCTA
 
+> [!WARNING]
+> **⚠️ Hinweis: KI-generierter Code – keine Haftung**
+>
+> Dieses Projekt (Quellcode, Tests und Dokumentation) wurde vollständig mit KI
+> (Claude Code von Anthropic) erstellt. Der Quellcode wurde keinem manuellen
+> Code-Review unterzogen, sondern ausschließlich durch automatisierte Tests und
+> praktische Erprobung geprüft. Die Software wird **ohne jede Gewähr** bereitgestellt;
+> für die Richtigkeit der berechneten Kennzahlen und für Schäden, die aus der Nutzung
+> entstehen, wird **keine Haftung** übernommen (siehe [LICENSE](LICENSE), Abschnitte 7
+> und 8). Ergebnisse vor einer Veröffentlichung selbst nachprüfen. Nutzung auf eigene
+> Verantwortung.
+
 **Eval**uation of **A**utomatic **R**adio **C**ommunication **T**ranscription **A**ssessment
 
 Ein lokal laufendes Python-Werkzeug, das **Speech-to-Text- (STT) und LLM-Transkriptionen**
@@ -27,6 +39,7 @@ am besten geeignet sind** – und den Fortschritt über mehrere Projektstände d
 10. [Architektur / Module](#architektur--module)
 11. [Annahmen & Grenzen](#annahmen--grenzen)
 12. [FAQ](#faq)
+13. [Lizenz](#lizenz)
 
 ---
 
@@ -170,6 +183,28 @@ EvalARCTA/
 > `text` (LLM-korrigiert), erzeugt das Tool daraus **zwei Serien** (`… (STT roh)` und
 > `… + <llm_model>`). So stehen reine STT-Modelle **und** die LLM-Korrektur in
 > derselben Vergleichstabelle. Die Modell-Unterordner dürfen Leerzeichen enthalten.
+
+---
+
+### Neu in 0.2.0: Daten aus dem Versuchsdesign der Masterarbeit
+
+* **Referenzen direkt aus dem Aufnahme-Tool:** Liegt im Truth-Ordner der Export von
+  [Audio_Dataset_creation](https://github.com/RatgebenderWolf/Audio_Dataset_creation)
+  (`export/<szenario>/<besetzung>/<variante>/labels.json`), werden alle
+  `labels.json` rekursiv gelesen. Jede gilt für die Mikrofon- **und** die Funkspur
+  derselben Aufnahme.
+
+  ```bash
+  python evaluate.py --truth ~/Funk_Datensatz/export --hyp hyp/<experiment_id>
+  ```
+
+* **Hypothesen im Format 2:** eine Datei je Audio mit den Stufen `asr`, `llm` (ohne
+  Wissensbasis) und `llm_kb` (mit Wissensbasis). Spezifikation für ARCTA:
+  **[`docs/hypothesen-format.md`](docs/hypothesen-format.md)**. Was dafür in ARCTA
+  noch zu tun ist: [`docs/ARCTA_TODO.md`](docs/ARCTA_TODO.md).
+* **Faktoren** (Szenario, Besetzung, Sprechweise `std`/`dial`, Kanal `mic`/`sdr`)
+  werden aus dem Audionamen `<szenario>_<besetzung>_<variante>_<kanal>.wav`
+  gelesen und als eigene Spalten in die Master-CSV geschrieben.
 
 ---
 
@@ -354,7 +389,8 @@ python evaluate.py --truth data/truth \
 eval_stt/
 ├── numbers_de.py   Deutsche Zahlwörter <-> Ziffern (Funk-Normalisierung, "zwo"=2)
 ├── normalize.py    Textnormalisierung (strict + radio)
-├── loader.py       JSON laden; STT-roh/STT+LLM-Serien ableiten; über Audio paaren
+├── design.py       Versuchsdesign: Faktoren aus dem Audionamen, Stufen asr/llm/llm_kb
+├── loader.py       JSON/labels.json laden; Serien je Stufe ableiten; über Audio paaren
 ├── metrics.py      WER/CER/MER/WIL/P/R/F1/Zahlen-Acc + RTF/Kosten + Bootstrap-CI
 ├── alignment.py    Visuelles Fehler-Alignment (Diff) für den Report
 ├── plots.py        Balkendiagramme: Lauf, Verlauf, Effizienz (opt-in via --plots)
@@ -415,3 +451,20 @@ Datum/Uhrzeit benannt, sodass mehrere Läufe chronologisch sortieren.
 **Wie bekomme ich die Diagramme?**
 Diagramme sind standardmäßig **aus**. Mit `--plots` (bzw. `./run.sh --plots`) werden
 sie zusätzlich in `results/<run-id>/` erzeugt.
+
+---
+
+## Lizenz
+
+Copyright 2026 Ralf Hörhager. Lizenziert unter der
+[Apache License 2.0](LICENSE). Änderungen je Version: [CHANGELOG.md](CHANGELOG.md).
+
+### Verwendete Software von Dritten
+
+Das Projekt enthält **keinen** Quellcode Dritter; die folgenden Pakete werden nur
+als Abhängigkeiten installiert (`requirements.txt`). Es gelten deren Lizenzen.
+
+| Software | Verwendung | Lizenz |
+|---|---|---|
+| [jiwer](https://github.com/jitsi/jiwer) | WER/MER/WIL, Wort-Alignment | Apache-2.0 |
+| [matplotlib](https://matplotlib.org/) | Diagramme (`--plots`) | Matplotlib-Lizenz (PSF-basiert) |

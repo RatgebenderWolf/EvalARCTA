@@ -24,6 +24,11 @@ MASTER_COLUMNS = [
     "stufe",
     "stt_model",
     "llm_model",
+    "experiment_id",
+    "scenario",
+    "cast",
+    "variant",
+    "channel",
     "audio",
     "duration_s",
     "n_ref",
@@ -88,27 +93,37 @@ def master_row(run_id: str, timestamp: str, model: str, mode: str,
     """Baut eine Master-Zeile aus einem Paar und seinen Kennzahlen.
 
     ``pair`` ist ein loader.Pair (mit .truth/.hyp Samples), ``metric`` ein
-    metrics.PairMetrics. Das Label ``model`` entscheidet über die Stufe
-    (rohe STT-Ausgabe vs. STT + LLM).
+    metrics.PairMetrics. Stufe, Modelle und Faktoren kommen aus dem Sample
+    (``hyp.stage`` usw.); fehlen sie, wird die Stufe aus dem Label ``model``
+    abgeleitet.
     """
-    rec = pair.hyp.raw or {}
-    is_raw = model.endswith("(STT roh)")
-    stufe = "STT roh" if is_raw else "STT+LLM"
+    hyp = pair.hyp
+    rec = hyp.raw or {}
+    if hyp.stage:
+        stufe = hyp.stage
+        stt_model = hyp.stt_model
+        llm_model = hyp.llm_model
+        stt_cost, llm_cost = hyp.stt_cost_usd, hyp.llm_cost_usd
+        stt_rt, llm_rt = hyp.stt_runtime_seconds, hyp.llm_runtime_seconds
+    else:  # Sample ohne Stufen-Angabe (von Hand gebaut): aus dem Label ableiten
+        is_raw = model.endswith("(STT roh)")
+        stufe = "asr" if is_raw else "llm_kb"
+        stt_model = str(rec.get("stt_model") or "").strip()
+        llm_model = "" if is_raw else str(rec.get("llm_model") or "").strip()
+        stt_cost = _raw_float(rec, "stt_cost_usd")
+        llm_cost = None if is_raw else _raw_float(rec, "llm_cost_usd")
+        stt_rt = _raw_float(rec, "stt_runtime_seconds")
+        llm_rt = None if is_raw else _raw_float(rec, "llm_runtime_seconds")
 
-    stt_model = str(rec.get("stt_model") or "").strip()
-    llm_model = "" if is_raw else str(rec.get("llm_model") or "").strip()
+    factors = hyp.factors or pair.truth.factors
+    fd = factors.as_dict() if factors else {}
 
-    duration = pair.hyp.duration or pair.truth.duration or 0.0
-
-    stt_cost = _raw_float(rec, "stt_cost_usd")
-    llm_cost = None if is_raw else _raw_float(rec, "llm_cost_usd")
-    stt_rt = _raw_float(rec, "stt_runtime_seconds")
-    llm_rt = None if is_raw else _raw_float(rec, "llm_runtime_seconds")
+    duration = hyp.duration or pair.truth.duration or 0.0
 
     # Summen: der Loader hat cost_usd/runtime_seconds je Stufe korrekt gesetzt
-    # (roh = nur STT, korrigiert = STT + LLM).
-    cost_total = pair.hyp.cost_usd
-    runtime_total = pair.hyp.runtime_seconds
+    # (asr = nur STT, llm/llm_kb = STT + LLM).
+    cost_total = hyp.cost_usd
+    runtime_total = hyp.runtime_seconds
     rtf = (runtime_total / duration) if (runtime_total and duration) else None
 
     return {
@@ -118,6 +133,11 @@ def master_row(run_id: str, timestamp: str, model: str, mode: str,
         "stufe": stufe,
         "stt_model": stt_model,
         "llm_model": llm_model,
+        "experiment_id": hyp.experiment_id,
+        "scenario": fd.get("scenario", ""),
+        "cast": fd.get("cast", ""),
+        "variant": fd.get("variant", ""),
+        "channel": fd.get("channel", ""),
         "audio": metric.audio,
         "duration_s": _f(duration),
         "n_ref": _f(metric.n_ref),

@@ -121,6 +121,8 @@ def main(argv=None) -> int:
             continue
         for label, samples in series.items():
             model_series.setdefault(label, {}).update(samples)
+            for smp in samples.values():
+                warnings.extend(smp.warnings)
 
     if not model_series:
         print(f"[FEHLER] Keine Hypothese-Modelle gefunden für: {args.hyp}")

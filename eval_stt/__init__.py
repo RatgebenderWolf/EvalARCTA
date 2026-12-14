@@ -6,4 +6,4 @@ Wortebene und erzeugt wissenschaftlich verwertbare Kennzahlen, Tabellen
 und Diagramme.
 """
 
-__version__ = "1.0.0"
+__version__ = "0.2.0.dev0"

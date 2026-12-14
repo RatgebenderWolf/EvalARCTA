@@ -37,9 +37,19 @@ Alignment (jiwer) ergeben sich vier Zählgrößen:
 - **radio** – wie strict, zusätzlich deutsche Zahlwörter → einzelne Ziffern
   (z. B. „einundzwanzig" → `2 1`, „zwo" → `2`). Für Funk-/Koordinatengenauigkeit.
 
-**Stufe** (Spalte `stufe`):
-- **STT roh** – die rohe Ausgabe des Spracherkenners (`text_raw`), ohne LLM.
-- **STT+LLM** – die vom LLM nachkorrigierte Ausgabe (`text`).
+**Stufe** (Spalte `stufe`, ab 0.2.0):
+- **asr** – die rohe Ausgabe des Spracherkenners, ohne LLM.
+- **llm** – LLM-Nachkorrektur **ohne** Wissensbasis.
+- **llm_kb** – LLM-Nachkorrektur **mit** Wissensbasis.
+
+Bis 0.1.0 hießen die Werte `STT roh` und `STT+LLM`. Korrigierte Ausgaben im alten
+Dateiformat werden als `llm_kb` geführt, weil ARCTA die Wissensbasis bis dahin
+immer im Prompt hatte.
+
+**Faktoren** (Spalten `scenario`, `cast`, `variant`, `channel`): aus dem
+Audionamen `<szenario>_<besetzung>_<variante>_<kanal>.wav` des Aufnahme-Tools
+gelesen. `variant` = `std` (Standarddeutsch) / `dial` (Dialekt), `channel` =
+`mic` (Mikrofon) / `sdr` (Funk). Bei Audios mit anderem Namensschema leer.
 
 ---
 
@@ -52,9 +62,14 @@ Alignment (jiwer) ergeben sich vier Zählgrößen:
 | `run_id` | Bezeichnung des Laufs (z. B. `2026-06-16_4modelle`). |
 | `timestamp` | Startzeitpunkt des Laufs (`JJJJ-MM-TT HH:MM:SS`). |
 | `mode` | Normalisierungsmodus: `strict` oder `radio` (s. o.). |
-| `stufe` | `STT roh` oder `STT+LLM` (s. o.). |
-| `stt_model` | Verwendetes Spracherkennungsmodell (aus `stt_model`). |
-| `llm_model` | Verwendetes Korrektur-LLM (aus `llm_model`); **leer** bei Stufe `STT roh`. |
+| `stufe` | `asr`, `llm` oder `llm_kb` (s. o.). |
+| `stt_model` | Verwendetes Spracherkennungsmodell. |
+| `llm_model` | Verwendetes Korrektur-LLM; **leer** bei Stufe `asr`. |
+| `experiment_id` | Experiment-Lauf von ARCTA (nur Format 2, sonst leer). |
+| `scenario` | Szenario-ID, z. B. `hochwasser_donau`. |
+| `cast` | Besetzung (`A`, `B`, …). |
+| `variant` | `std` oder `dial`. |
+| `channel` | `mic` oder `sdr`. |
 | `audio` | Dateiname des Audios (Paarungsschlüssel zu den Truth-Daten). |
 | `duration_s` | Audiodauer in Sekunden (aus den Truth-Daten). |
 
@@ -100,10 +115,10 @@ Alignment (jiwer) ergeben sich vier Zählgrößen:
 | Spalte | Beschreibung | Formel |
 |---|---|---|
 | `stt_cost_usd` | Kosten der STT-Stufe in USD (aus `stt_cost_usd`). | — |
-| `llm_cost_usd` | Kosten der LLM-Stufe in USD (aus `llm_cost_usd`); leer bei Stufe `STT roh`. | — |
+| `llm_cost_usd` | Kosten der LLM-Stufe in USD (aus `llm_cost_usd`); leer bei Stufe `asr`. | — |
 | `cost_usd_total` | Gesamtkosten der Zeile | roh: `stt_cost_usd` · korrigiert: `stt_cost_usd + llm_cost_usd` |
 | `stt_runtime_s` | Laufzeit der STT-Stufe in Sekunden (aus `stt_runtime_seconds`). | — |
-| `llm_runtime_s` | Laufzeit der LLM-Stufe in Sekunden; leer bei Stufe `STT roh`. | — |
+| `llm_runtime_s` | Laufzeit der LLM-Stufe in Sekunden; leer bei Stufe `asr`. | — |
 | `runtime_s_total` | Gesamtlaufzeit der Zeile | roh: `stt_runtime_s` · korrigiert: `stt_runtime_s + llm_runtime_s` |
 | `rtf` | Real-Time-Factor | `runtime_s_total / duration_s` |
 
@@ -115,13 +130,15 @@ Alignment (jiwer) ergeben sich vier Zählgrößen:
 
 ## Auswertung in Excel – typische Pivot-Tabellen
 
-- **Modelle vergleichen:** Pivot mit Zeilen = `stt_model`, Filter `stufe = STT+LLM`
+- **Modelle vergleichen:** Pivot mit Zeilen = `stt_model`, Filter `stufe = llm_kb`
   und `mode = radio`, Werte = Mittelwert von `wer`, `accuracy`, `num_accuracy`,
   `cost_usd_total`, `rtf`.
 - **Dateien vergleichen:** Pivot mit Zeilen = `audio` (gleiche Filter), Werte =
   Mittelwert von `wer` → zeigt, welche Audios generell schwer sind.
-- **Nutzen der LLM-Korrektur:** Zeilen = `stt_model`, Spalten = `stufe`,
-  Werte = Mittelwert `wer` → Differenz roh vs. korrigiert.
+- **Nutzen der LLM-Korrektur und der Wissensbasis (RQ2):** Zeilen = `stt_model`,
+  Spalten = `stufe`, Werte = Mittelwert `wer` → asr vs. llm vs. llm_kb.
+- **Dialekt und Funk (RQ1, RQ3):** Zeilen = `variant`, Spalten = `channel`,
+  Filter `stufe`, Werte = Mittelwert `wer`.
 
 > **Hinweis zur Mittelung:** Ein Pivot-Mittelwert über die Dateien ist der
 > *Makro-Durchschnitt* (jede Datei gleich gewichtet). Das tool-interne

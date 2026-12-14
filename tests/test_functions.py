@@ -307,7 +307,7 @@ def test_export(tmp: Path):
     # korrigierte Stufe
     row = master_row("run1", "2026-06-16 20:00:00",
                      "stt-x + llm-y", "strict", pair, m)
-    check("Stufe = STT+LLM", row["stufe"] == "STT+LLM")
+    check("Stufe = llm_kb (altes Format: KB war immer an)", row["stufe"] == "llm_kb")
     check("stt_model gesetzt", row["stt_model"] == "stt-x")
     check("llm_model gesetzt", row["llm_model"] == "llm-y")
     check("cost_usd_total = 0,003", row["cost_usd_total"] == "0,003")
@@ -320,7 +320,7 @@ def test_export(tmp: Path):
                      raw=rec, cost_usd=0.001, runtime_seconds=2.0)
     pair_raw = Pair(audio="A.wav", truth=truth, hyp=hyp_raw)
     row_raw = master_row("run1", "t", "stt-x (STT roh)", "strict", pair_raw, m)
-    check("roh: Stufe = STT roh", row_raw["stufe"] == "STT roh")
+    check("roh: Stufe = asr", row_raw["stufe"] == "asr")
     check("roh: llm_model leer", row_raw["llm_model"] == "")
     check("roh: llm_cost leer", row_raw["llm_cost_usd"] == "")
 
@@ -335,16 +335,113 @@ def test_export(tmp: Path):
     check("CSV: Dezimalkomma bei wer", "," in rows[0]["wer"], rows[0]["wer"])
 
 
+def _write_json(path: Path, obj: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _labels_json(scenario: str, cast: str, variant: str, texts: list[str]) -> dict:
+    """Nachbau einer labels.json aus dem Export von Audio_Dataset_creation."""
+    stem = f"{scenario}_{cast}_{variant}"
+    return {
+        "software": "funkdataset 0.1.2", "scenario": scenario, "cast": cast,
+        "variant": variant,
+        "audio": {"mic": f"{stem}_mic.wav", "sdr": f"{stem}_sdr.wav",
+                  "rate": 16000, "duration_s": 20.0},
+        "segments": [{"start": float(i), "end": float(i) + 0.9, "nr": f"{i:02d}",
+                      "funkstelle": "Florian Melk", "text": t}
+                     for i, t in enumerate(texts)],
+    }
+
+
+def _v2_hyp(audio: str, asr: str, llm: str, llm_kb: str) -> dict:
+    """Hypothese im Format 2 (docs/hypothesen-format.md)."""
+    return {
+        "format_version": 2, "experiment_id": "exp1", "audio": audio,
+        "audio_duration_s": 20.0,
+        "arcta": {"version": "x", "git_commit": "abc", "git_dirty": False},
+        "stt": {"model": "whisper-l3", "mode": "local", "runtime_seconds": 2.0,
+                "cost_usd": 0.0},
+        "llm": {"model": "qwen", "mode": "local", "params": {"temperature": 0}},
+        "knowledge_base": {"version": "1.0", "sha256": "f00"},
+        "outputs": {
+            "asr": {"text": asr},
+            "llm": {"text": llm, "runtime_seconds": 3.0, "cost_usd": 0.0},
+            "llm_kb": {"text": llm_kb, "runtime_seconds": 4.0, "cost_usd": 0.0},
+        },
+    }
+
+
+def build_fixture(base: Path) -> tuple[Path, Path]:
+    """Kleiner Testdatensatz: 2 Szenarien × std/dial × mic/sdr, Format 2."""
+    truth = base / "export"
+    hyp = base / "hyp" / "exp1"
+    ref = {"brand_x": ["Tank Leiben von Florian Melk kommen", "Hier Florian Melk kommen"],
+           "hochwasser_y": ["Pumpe Lehen ausgerückt mit eins zu fünf", "verstanden ende"]}
+    for scen, texts in ref.items():
+        for variant in ("std", "dial"):
+            _write_json(truth / scen / "A" / variant / "labels.json",
+                        _labels_json(scen, "A", variant, texts))
+            full = " ".join(texts)
+            for channel in ("mic", "sdr"):
+                audio = f"{scen}_A_{variant}_{channel}.wav"
+                asr = full.replace("Leiben", "Leuben").replace("Lehen", "Leen")
+                if variant == "dial":
+                    asr = asr.replace("kommen", "kemma")
+                if channel == "sdr":
+                    asr = asr.replace("Florian", "Floria")
+                llm = asr.replace("kemma", "kommen")
+                kb = llm.replace("Leuben", "Leiben").replace("Leen", "Lehen")
+                _write_json(hyp / f"{scen}_A_{variant}_{channel}.json",
+                            _v2_hyp(audio, asr, llm, kb))
+    return truth, hyp
+
+
+def test_design_and_v2(tmp: Path):
+    print("\n[design / labels.json / Format 2]")
+    from eval_stt.design import parse_factors, factors_from_record
+    f = parse_factors("hochwasser_donau_A_dial_sdr.wav")
+    check("Faktoren aus Dateiname", f is not None and f.as_dict() == {
+        "scenario": "hochwasser_donau", "cast": "A", "variant": "dial", "channel": "sdr"},
+        str(f))
+    check("Szenario mit Bindestrich", parse_factors("sperre-b3_B_std_mic").scenario == "sperre-b3")
+    check("fremder Name -> None", parse_factors("Ausrückemeldung.wav") is None)
+    f2, w = factors_from_record("brand_x_A_std_mic.wav", {"channel": "sdr"})
+    check("JSON-Faktor gewinnt + Warnung", f2.channel == "sdr" and w is not None)
+
+    truth_dir, hyp_dir = build_fixture(tmp / "fx")
+    truth = load_dir(truth_dir)
+    check("labels.json: 8 Referenzen (2 Szen. × 2 Var. × 2 Kanäle)", len(truth) == 8,
+          str(sorted(truth)))
+    t = truth["brand_x_a_std_mic"]
+    check("labels.json: Text = Segmente verbunden",
+          t.text == "Tank Leiben von Florian Melk kommen Hier Florian Melk kommen", t.text)
+    check("labels.json: mic und sdr gleiche Referenz",
+          t.text == truth["brand_x_a_std_sdr"].text)
+    check("labels.json: Faktoren gesetzt", t.factors and t.factors.variant == "std")
+
+    series = load_hyp_models(hyp_dir)
+    check("Format 2: drei Serien", sorted(series) == [
+        "whisper-l3 + qwen | LLM", "whisper-l3 + qwen | LLM+KB", "whisper-l3 | ASR"],
+        str(sorted(series)))
+    s_kb = series["whisper-l3 + qwen | LLM+KB"]["brand_x_a_dial_sdr"]
+    check("Format 2: Stufe llm_kb", s_kb.stage == "llm_kb")
+    check("Format 2: Kosten/Laufzeit STT+LLM", s_kb.runtime_seconds == 6.0)
+    check("Format 2: experiment_id", s_kb.experiment_id == "exp1")
+    s_asr = series["whisper-l3 | ASR"]["brand_x_a_dial_sdr"]
+    check("Format 2: ASR ohne LLM-Modell", s_asr.llm_model == "" and s_asr.runtime_seconds == 2.0)
+    return truth_dir, hyp_dir
+
+
 def test_cli_endtoend(tmp: Path):
     print("\n[CLI end-to-end]")
     import subprocess
     out = tmp / "results"
-    hyp_dirs = [str(p) for p in sorted((ROOT / "data/hypotheses").iterdir())
-                if p.is_dir()]
+    truth_dir, hyp_dir = build_fixture(tmp / "e2e")
     r = subprocess.run(
         [sys.executable, str(ROOT / "evaluate.py"),
-         "--truth", str(ROOT / "data/truth"),
-         "--hyp", *hyp_dirs,
+         "--truth", str(truth_dir),
+         "--hyp", str(hyp_dir),
          "--out", str(out), "--run-id", "selftest"],
         capture_output=True, text=True)
     check("evaluate.py Exit 0", r.returncode == 0, r.stderr[-300:])
@@ -362,6 +459,13 @@ def test_cli_endtoend(tmp: Path):
         check("Master-CSV hat Zeilen", len(mrows) > 0)
         check("Master-CSV hat stt_model-Spalte",
               "stt_model" in (mrows[0].keys() if mrows else []))
+        check("Master-CSV: 8 Audios × 3 Stufen × 2 Modi = 48 Zeilen",
+              len(mrows) == 48, str(len(mrows)))
+        check("Master-CSV: Stufen asr/llm/llm_kb",
+              {r["stufe"] for r in mrows} == {"asr", "llm", "llm_kb"})
+        check("Master-CSV: Faktoren befüllt",
+              {r["variant"] for r in mrows} == {"std", "dial"}
+              and {r["channel"] for r in mrows} == {"mic", "sdr"})
     # Standardmäßig keine Diagramme
     check("keine PNGs (Diagramme aus)", not list(run_dir.glob("*.png")))
     cfg = json.loads((run_dir / "run_config.json").read_text())
@@ -385,6 +489,7 @@ def main():
         test_history(tmp, aggs)
         test_plots(tmp, aggs)
         test_export(tmp)
+        test_design_and_v2(tmp)
         test_cli_endtoend(tmp)
 
     print(f"\n{'='*40}\nErgebnis: {PASS} bestanden, {FAIL} fehlgeschlagen")
