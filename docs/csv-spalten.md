@@ -15,9 +15,9 @@ direkt korrekt in Spalten, mit Zahlen als Zahlen. (Dasselbe Format gilt für die
 Detail-CSVs `summary.csv`/`per_file_metrics.csv` und für `history.csv`.)
 
 **Granularität:** Eine Zeile = ein **Audio** × ein **Modell** × ein
-**Normalisierungsmodus** × eine **Stufe**. Bei 7 Audios, 4 STT-Modellen
-(jeweils roh + LLM-korrigiert = 8 Serien) und 2 Modi ergeben sich
-7 × 8 × 2 = **112 Zeilen**.
+**Normalisierungsmodus** × eine **Stufe**. Beispiel Masterarbeit: 12 Szenarien ×
+4 Audios (std/dial × mic/sdr) = 48 Audios, 1 STT- + 1 LLM-Modell mit 3 Stufen
+(`asr`, `llm`, `llm_kb`) und 2 Modi ergeben 48 × 3 × 2 = **288 Zeilen**.
 
 ## Grundbegriffe (für die Fehlerformeln)
 
@@ -116,10 +116,10 @@ gelesen. `variant` = `std` (Standarddeutsch) / `dial` (Dialekt), `channel` =
 |---|---|---|
 | `stt_cost_usd` | Kosten der STT-Stufe in USD (aus `stt_cost_usd`). | — |
 | `llm_cost_usd` | Kosten der LLM-Stufe in USD (aus `llm_cost_usd`); leer bei Stufe `asr`. | — |
-| `cost_usd_total` | Gesamtkosten der Zeile | roh: `stt_cost_usd` · korrigiert: `stt_cost_usd + llm_cost_usd` |
+| `cost_usd_total` | Gesamtkosten der Zeile | `asr`: `stt_cost_usd` · `llm`/`llm_kb`: `stt_cost_usd + llm_cost_usd` |
 | `stt_runtime_s` | Laufzeit der STT-Stufe in Sekunden (aus `stt_runtime_seconds`). | — |
 | `llm_runtime_s` | Laufzeit der LLM-Stufe in Sekunden; leer bei Stufe `asr`. | — |
-| `runtime_s_total` | Gesamtlaufzeit der Zeile | roh: `stt_runtime_s` · korrigiert: `stt_runtime_s + llm_runtime_s` |
+| `runtime_s_total` | Gesamtlaufzeit der Zeile | `asr`: `stt_runtime_s` · `llm`/`llm_kb`: `stt_runtime_s + llm_runtime_s` |
 | `rtf` | Real-Time-Factor | `runtime_s_total / duration_s` |
 
 > **RTF-Lesart:** `rtf < 1` = schneller als Echtzeit, `rtf > 1` = langsamer.

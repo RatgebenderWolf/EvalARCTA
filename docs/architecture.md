@@ -13,6 +13,10 @@ STT-Modellen und/oder LLM-Nachbearbeitung) mit manuell gelabelten **Wahrheitsdat
 Kennzahlen, Tabellen und Diagramme. Zielanwendung: deutscher Feuerwehr-/BOS-
 Sprechfunk, bei dem Koordinaten und Rufnamen korrekt erkannt werden müssen.
 
+Bewertet werden drei Verarbeitungsstufen von ARCTA – `asr` (reiner STT-Output),
+`llm` (STT + LLM ohne Wissensbasis) und `llm_kb` (STT + LLM mit Wissensbasis) –,
+jeweils getrennt nach Sprechweise (`std`/`dial`) und Kanal (`mic`/`sdr`).
+
 Das Tool läuft **rein lokal, CPU-only** – keine GPU, kein Internet. Die einzigen
 externen Abhängigkeiten sind `jiwer` (ASR-Metriken) und `matplotlib` (Diagramme).
 
@@ -74,6 +78,9 @@ die Wortmetriken ein. Gepaart wird Truth ↔ Hypothese über das Feld **`audio`*
 
 ### 3.1 Truth (gelabelte Wahrheit)
 
+Entweder `labels.json` aus dem Export des Aufnahme-Tools (siehe 3.3) oder eine
+JSON-Datei je Audio:
+
 ```json
 {
   "audio": "Ausrückemeldung.wav",
@@ -85,7 +92,7 @@ die Wortmetriken ein. Gepaart wird Truth ↔ Hypothese über das Feld **`audio`*
 }
 ```
 
-### 3.2 Hypothese – klassisch (ein Modell je Unterordner)
+### 3.2 Hypothese – reine STT-Ausgabe (ein Modell je Unterordner, Stufe `asr`)
 
 ```json
 {

@@ -4,7 +4,8 @@
 Kein externes Test-Framework nötig. Aufruf:
     python tests/test_functions.py
 
-Deckt ab: numbers_de, normalize, loader (inkl. Pipeline-Format & Serien),
+Deckt ab: numbers_de, normalize, design (Faktoren), loader (inkl. labels.json,
+Format 2 mit drei Stufen, älteres Pipeline-Format & Serien),
 metrics (Paar + Aggregat + CI + Effizienz/RTF), alignment, report (CSV + MD),
 history (Anhängen/Lesen/Schema-Migration) und plots (PNG-Erzeugung).
 """

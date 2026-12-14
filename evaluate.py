@@ -111,7 +111,7 @@ def main(argv=None) -> int:
         return 2
 
     # Modell-Serien aus allen Quellen sammeln (label -> {audio_key: Sample}).
-    # Eine Quelle kann mehrere Modelle liefern (z. B. STT roh + STT+LLM).
+    # Eine Quelle liefert je Stufe eine Serie (asr, llm, llm_kb).
     warnings: list[str] = []
     model_series: dict[str, dict] = {}
     for src in hyp_sources:

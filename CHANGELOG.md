@@ -39,6 +39,10 @@ Communications in Lower Austria“, RQ1–RQ3 / H1–H3).
   statt `STT roh` / `STT+LLM`. Korrigierte Ausgaben im alten Format werden als
   `llm_kb` geführt, weil ARCTA die Wissensbasis bis dahin immer genutzt hat.
   Excel-Pivots mit Filter auf die alten Werte müssen angepasst werden.
+- README, `docs/architecture.md`, `docs/csv-spalten.md` und der Methodentext im
+  Report beschreiben die Auswertung jetzt in drei Stufen: `asr` (reiner
+  STT-Output), `llm` (STT + LLM ohne Wissensbasis) und `llm_kb` (STT + LLM mit
+  Wissensbasis).
 - Der End-to-End-Test nutzt nicht mehr `data/hypotheses/`, sondern erzeugt
   seine Testdaten selbst. Bisher schlug er fehl, sobald dort keine
   Modell-Unterordner lagen.

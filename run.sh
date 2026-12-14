@@ -11,7 +11,7 @@
 #   ./run.sh --run-id "2026-06-14_test"       # eigene Lauf-ID
 #   ./run.sh --modes radio                    # nur Funk-Modus
 #   ./run.sh --plots                          # zusätzlich PNG-Diagramme
-#   ./run.sh --hyp data/hypotheses/whisper-large-v3   # nur ein Modell
+#   ./run.sh --hyp data/hypotheses/<experiment_id>    # nur ein Experiment
 #
 # Hauptergebnis: results/exports/<datum_zeit>_auswertung.csv (eine CSV für Excel)
 #

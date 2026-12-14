@@ -23,7 +23,8 @@ Es werden zwei Formate unterstützt:
     }
 
 Aus einer Pipeline-Datei werden bis zu zwei Auswertungs-Serien abgeleitet:
-die rohe STT-Ausgabe (`text_raw`) und die korrigierte Ausgabe (`text`).
+die rohe STT-Ausgabe (`text_raw`, Stufe ``asr``) und die korrigierte Ausgabe
+(`text`, Stufe ``llm_kb`` – ARCTA hatte die Wissensbasis damals immer an).
 Zeitstempel werden ignoriert; Laufzeit/Kosten fließen als Effizienz-Kennzahlen
 in den Report ein.
 
@@ -206,7 +207,10 @@ def model_name_for_dir(path: Path, hyp: dict[str, Sample]) -> str:
 def load_hyp_models(path: Path) -> dict[str, dict[str, Sample]]:
     """Lädt einen Hypothese-Ordner und leitet daraus Modell-Serien ab.
 
-    Jede JSON-Datei kann zwei Auswertungs-Serien liefern:
+    Format 2 (``format_version: 2``): je vorhandener Stufe eine Serie –
+    ``asr``, ``llm`` und ``llm_kb`` (siehe :func:`_samples_from_v2`).
+
+    Älteres Format: Jede JSON-Datei kann zwei Auswertungs-Serien liefern:
       * die rohe STT-Ausgabe aus ``text_raw`` (falls vorhanden und von ``text``
         verschieden) – Label ``"<stt_model> (STT roh)"``,
       * die (ggf. LLM-korrigierte) Ausgabe aus ``text`` – Label
